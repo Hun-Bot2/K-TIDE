@@ -15,6 +15,7 @@ from time import sleep
 
 from ktide.artifacts import read_json, sha256_json
 from ktide.compare import baseline_dir, deltas, heatmaps, paired
+from ktide.palette import data_label, model_label
 from ktide.train.data import load_qa
 
 B0 = {
@@ -166,7 +167,15 @@ class Receipt:
             | ({"params": self.params} if self.params else {})
             | ({"experiment_id": self.experiment_id} if self.experiment_id else {})
             | ({"study_phase": self.study_phase} if self.study_phase else {})
+            | ({"model": self.model} if self.model else {})
         )
+
+    @property
+    def model(self) -> str | None:
+        """Shared by a model's training and evaluation runs; the views group and color by it."""
+        if self.stage not in ("training", "evaluation"):
+            return None
+        return model_label(self.condition, data_label(self.source_id), self.study_phase)
 
 
 def dataset_version(label: str, *paths: Path) -> str:
