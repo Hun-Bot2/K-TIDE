@@ -50,5 +50,6 @@ testpaths = ["tests"]
 # Korean prompt text counts double-width; keep prompts readable.
 "src/ktide/evalset/answerability.py" = ["E501"]
 "src/ktide/evalset/score.py" = ["E501"]
+"src/ktide/evalset/term_swap.py" = ["E501"]
 "src/ktide/train/*.py" = ["E501"]
 "src/ktide/precision_report.py" = ["E501"]
