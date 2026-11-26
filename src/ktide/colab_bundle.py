@@ -85,7 +85,13 @@ def main(argv=None):
             rows = load_qa([qa], variant)
             key = f"{qa.relative_to(REPO_ROOT)}:{variant}"
             datasets[key] = sha256_json([[r["question"], r["answer"]] for r in rows])
-    separation = check(qa_files) if qa_files else None
+    # each training dataset is checked on its own: M1 and M3 data share questions by design
+    by_dataset = {str(qa.relative_to(REPO_ROOT)): check([qa]) for qa in qa_files}
+    separation = (
+        {"passed": all(r["passed"] for r in by_dataset.values()), "by_dataset": by_dataset}
+        if by_dataset
+        else None
+    )
     if separation and not separation["passed"]:
         raise SystemExit(f"train/eval separation check failed: {json.dumps(separation)}")
 
