@@ -29,12 +29,12 @@ uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to no
 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
   --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_full notebooks/gpu_train_lora.ipynb
 
-# M2 (영어 용어 보존, M1과 같은 번들·같은 QA 쌍): KTIDE_CONDITION=M2 를 앞에 붙인다
-KTIDE_CONDITION=M2 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
-  --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_m2_full notebooks/gpu_train_lora.ipynb
+# 조건은 KTIDE_CONDITION=M1|M2|M3|M4 로 고른다(네 조건이 한 번들에 있음). 예: M3
+KTIDE_CONDITION=M3 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
+  --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_m3_full notebooks/gpu_train_lora.ipynb
 ```
 
-조건·데이터를 바꿀 때는 M1·M2는 `KTIDE_CONDITION`(기본 `M1`)으로 고르고, 번들이 바뀌는 M3·M4는 노트북 설정 셀(`BUNDLE`, `BUNDLE_SHA256`, `QA`, `DATA`)을 바꾼다.
+조건은 `KTIDE_CONDITION`(기본 `M1`)으로만 고른다. 데이터 버전이 바뀌면 노트북 설정 셀의 `BUNDLE`, `BUNDLE_SHA256`, `DATA`를 바꾼다.
 학습 파라미터, seed, `PRECISION = "fp16"`은 통제 실험에서 바꾸지 않는다.
 
 ## 2. 로컬로 결과 가져오기 (Mac)
