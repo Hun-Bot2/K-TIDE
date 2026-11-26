@@ -7,26 +7,40 @@
 
 - 시작 모델 `Qwen2.5-1.5B-Instruct`, 원본 tokenizer·chat template, 평가와 같은 system prompt.
 - LoRA r16·α32·all-linear, AdamW lr 1e-4, cosine, warmup 3%, 유효 배치 32, max_len 256, FP16, 같은 워크스테이션 GPU.
-- 도메인 QA 280개(현재 M2 형식: 영어 용어 보존)와 그 검증 14개는 모든 실험군에서 같다(삭제·수정 없음).
+- 도메인 QA 294개(M2 형식: 영어 용어 보존) = 학습 280 + 검증 14. 검증 14개는 M1·M2와 같은 항목으로 **고정**하고 공개 행은 모두 학습에 쓴다(지금 코드는 합친 전체에서 5%를 떼므로 실행 전 수정 필요).
 - 평가: dev 156문항으로만 선택. test_seen·test_unseen은 최종 1회. 평가 조건(노트북, FP16 greedy, Judge 프롬프트)은 바꾸지 않는다.
 - Unseen 개념 25개: 선별 실험(연구 트랙)의 학습 데이터에서 **매칭된 행까지 모두 제외**한다. 과제 제출 모델은 평가 프로토콜대로 모든 개념으로 학습할 수 있고, 그 경우 test_unseen은 그 모델의 일반화 측정이 아니라 단순 정확도로만 해석한다.
 
 ## 2. 실험군
+
+**순서: 선별 방법 비교(같은 수량·예산) → 이긴 방법으로 규모 실험.** 상세 설계와 선별 타당성 검증은 `selection_validation.md` §2·§3.
+
+### 2.0 단계 1: 선별 방법 비교 (공개 500행, 같은 토큰 예산)
+
+| Experiment | Domain QA | Public QA | 선별 |
+|---|---:|---:|---|
+| Domain Only | 294(280+14) | 0 | — |
+| Random | 294 | 500 | 같은 후보 풀·품질·재작성·검증 통과 행에서 무작위 |
+| Keyword | 294 | 500 | CKU 용어 매칭 + BM25 순위 |
+| Semantic | 294 | 500 | 질문 임베딩과 CKU 카드·도메인 질문의 최대 코사인 순위 |
+| Proposed | 294 | 500 | Keyword ∪ Semantic → Gold 개발 세트로 정한 임계 → 개념 × 유형 층화 |
+
+### 2.1 단계 2: 규모와 결합 방식 (단계 1의 승자 기준)
 
 규모는 공개 QA 행 수(`data_v2_plan.md` §5).
 
 | Experiment | Domain QA | Public QA | 선별 | 목적 |
 |---|---:|---:|---|---|
 | Baseline (M0) | 0 | 0 | — | 기준(완료) |
-| Domain Only (M2 data-v1) | 280 | 0 | — | 기준(완료) |
+| Domain Only (M2 data-v1) | 294 | 0 | — | 기준(완료) |
 | Public Only | 0 | 500 | targeted | 공개 데이터 단독 효과 |
-| Selected S | 280 | 250 | targeted | 규모 곡선 |
-| Selected M | 280 | 500 | targeted | 규모 곡선, H1·H2 |
-| Random M | 280 | 500 | random(같은 원천 풀, 같은 필터·재작성 후 무작위) | H2 대조군 |
-| Selected L | 280 | 1,000 | targeted | 규모 곡선, 포화 |
-| Selected XL | 280 | 2,000 | targeted | L까지 곡선이 오를 때만 |
-| Sequential M | 280 | 500 | targeted | Mixed vs Sequential |
-| Equal-token S / L | 280 | 250, 1,000 | targeted | 같은 토큰 예산(H5) |
+| Selected S | 294 | 250 | targeted | 규모 곡선 |
+| Selected M | 294 | 500 | targeted | 규모 곡선, H1·H2 |
+| Random M | 294 | 500 | random(같은 원천 풀, 같은 필터·재작성 후 무작위) | H2 대조군 |
+| Selected L | 294 | 1,000 | targeted | 규모 곡선, 포화 |
+| Selected XL | 294 | 2,000 | targeted | L까지 곡선이 오를 때만 |
+| Sequential M | 294 | 500 | targeted | Mixed vs Sequential |
+| Equal-token S / L | 294 | 250, 1,000 | targeted | 같은 토큰 예산(H5) |
 
 - S ⊂ M ⊂ L ⊂ XL(중첩): 같은 순위 목록의 앞부분을 쓴다.
 - Random M은 Selected M과 **같은 후보 풀·같은 품질 필터** 뒤에서 무작위로 뽑는다(선별 기준 효과만 분리).

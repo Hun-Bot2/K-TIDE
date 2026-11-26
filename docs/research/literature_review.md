@@ -41,6 +41,7 @@ Judge 불확실성 관련 문헌(Miller, Rating Roulette 등)은 `judge_uncertai
 | Limitations | 저자: warmup 필요, 긴 생성에서 토큰 평균 기울기는 거친 근사, 중복을 과대평가, 계산 비용 큼. 그 외: 영어 벤치마크, 우리 규모(후보 수천~수십만, 1.5B)에서 미검증 |
 | Applicability | 우리 280 QA를 목표 예시로 쓰면 원리상 가능하나, Qwen·한국어 적용 공수와 비용 대비 이득이 불확실 |
 | Decision | **보류** — 무작위·임베딩 유사도 선별을 먼저 하고, 그 차이가 클 때 후속 비교로 고려 |
+| 우리 설계와의 연결 | `selection_validation.md` §3.1: 선별 방법 비교에서 LESS를 1차로 넣지 않는 근거(Table 4 비용). 키워드 순위 실험군(Keyword)은 LESS Table 3의 BM25 기준선과 같은 성격 |
 
 ## 3. Data Diversity Matters for Robust Instruction Tuning (QDIT)
 
@@ -89,6 +90,7 @@ Judge 불확실성 관련 문헌(Miller, Rating Roulette 등)은 `judge_uncertai
 | Limitations | 과제 단위 선택, encoder-decoder T5-3B, 영어 메타 데이터셋. 원문에 내부 불일치(NIV2 보류 과제 수) |
 | Applicability | 예시 단위가 아니라 과제(데이터셋) 단위 선택. 우리에겐 "어떤 공개 데이터셋을 후보로 쓸지"를 지시문·질문 유사도로 정하는 단계에 개념만 참고 |
 | Decision | **보류** — 데이터셋 단위 사전 선별의 참고로만 |
+| 우리 설계와의 연결 | `selection_validation.md` §3.1의 Semantic 실험군: 문장 임베딩 코사인 상위 k 선택(§3.1, Eq. 1·3)을 과제 단위가 아니라 **예시 단위**로 옮겨 쓴다. 예시 단위 선택은 원 논문이 원문으로 검증하지 않은 적용이라 가설로 둔다 |
 
 ## 6. Superfiltering
 
@@ -140,7 +142,14 @@ Judge 불확실성 관련 문헌(Miller, Rating Roulette 등)은 `judge_uncertai
 
 ---
 
-## 9. 선행 연구에서 확인한 사실과 우리의 가설
+## 9. 참고 문서 (논문 외)
+
+| 자료 | URL | 열람 | 내용 | 쓰임 |
+|---|---|---|---|---|
+| Hugging Face Datasets: Stream | https://huggingface.co/docs/datasets/en/stream | 원문 열람(v5.2.0 문서, 2026-11-26) | `streaming=True`, Parquet `columns`·`filters`, shuffle 버퍼, take/skip 주의 | `selection_validation.md` §1 |
+| Hugging Face Datasets: Loading methods | https://huggingface.co/docs/datasets/en/package_reference/loading_methods | 부분 열람(`load_dataset`, `ParquetConfig`까지 원문, 나머지 요약) | `revision=` 고정, `ParquetConfig.columns`·`filters`(통계 기반 건너뛰기는 최선 노력) | 같은 곳 |
+
+## 10. 선행 연구에서 확인한 사실과 우리의 가설
 
 **확인된 사실(위 원문 근거)**
 

@@ -1,0 +1,198 @@
+# 데이터 선별의 타당성과 학습 기여도 검증 설계
+
+작성 2026-11-26. 설계 문서다. 아직 선별·재작성·학습을 실행하지 않았다.
+관련 문서: `dataset_audit.md`(후보 데이터), `data_v2_plan.md`(데이터 구성), `experiment_plan.md`(실험), `training_pipeline.md`(순서도), `literature_review.md`(근거).
+
+**두 가지 주장을 분리해서 검증한다.**
+
+| 주장 | 무엇으로 검증 | 어디서 |
+|---|---|---|
+| A. 선별된 데이터가 CKU 개념과 관련 있고 정확하다(선별의 타당성) | 독립 Gold Relevance Set에 대한 Precision·Recall·정확도 등 | §2 |
+| B. 그 데이터가 모델 학습에 도움이 된다(학습 기여도) | 같은 수량·같은 예산의 통제 실험(dev 정확도) | §3 |
+
+A가 성립해도 B가 성립한다는 보장은 없다(관련 있지만 이미 모델이 아는 내용일 수 있다). 반대로 B만 보고 A를 주장하지도 않는다.
+
+---
+
+## 0. 숫자 정리
+
+- **도메인 QA 294 vs 280**: M1·M2 학습 데이터는 294개다. 학습 코드(`ktide.train.data.build`)가 seed 42로 섞은 뒤 5%(14개)를 검증용으로 떼어 **실제 기울기 업데이트에 쓰인 것은 280개**다(`train_config.json`의 `n_train` 280, `n_val` 14). 이후 문서는 "도메인 QA 294(학습 280 + 검증 14)"로 쓴다.
+  공개 데이터를 섞을 때 지금 코드는 합친 전체에서 5%를 떼므로 검증 집합이 바뀐다. 통제 실험에서는 **M1·M2와 같은 도메인 검증 14개를 고정**하고 공개 행은 모두 학습에 쓴다(코드 수정 필요, 실행 전 단계에서 반영).
+- **158/174 개념 커버리지는 단순 키워드 매칭 수치다.** 품질 검증을 통과한 수치가 아니다. 표본 정밀도가 데이터셋마다 약 25%~90%였으므로(`dataset_audit.md` §3) 실제로 관련 있고 정확한 행으로 채워지는 개념 수는 이보다 작을 수 있다. 이후 커버리지는 세 단계로 구분해 보고한다:
+  `coverage/keyword`(매칭) → `coverage/gold_relevant`(Gold Set 기준 관련 추정) → `coverage/verified`(재작성·검증 통과 행이 있는 개념).
+
+---
+
+## 1. 공개 데이터 추출 (필요한 것만)
+
+### 1.1 확인한 사실
+
+공식 문서(`datasets` v5.2.0, https://huggingface.co/docs/datasets/en/stream, https://huggingface.co/docs/datasets/en/package_reference/loading_methods, 2026-11-26 열람):
+
+- `load_dataset(..., streaming=True)`는 미리 내려받지 않고 순회하며 읽는 `IterableDataset`을 준다. Parquet는 일부 열만(`columns=`) 스트리밍하고, 열 통계로 행을 거를 수 있다(`filters=`).
+- `ParquetConfig.filters`는 가능하면 파티션 정보나 Parquet 통계로 파일·row group을 건너뛰고, 아니면 읽은 batch를 거른다(**최선 노력**이지 보장이 아니다).
+- `revision=`에 커밋 SHA나 태그를 주어 버전을 고정할 수 있다.
+- 스트리밍 `shuffle`은 버퍼(기본 1,000) 기반이라 근사적이다. `take`·`skip`은 이후 `shuffle`을 막는다.
+
+직접 실험(2026-11-26):
+
+| 실험 | 결과 |
+|---|---|
+| `khrisham/deep-learning-domain-qa`(원본 parquet), `streaming=True, columns=["instruction","topic"], filters=[("topic","in",[...])]` | 동작. 162행, 4.6초 |
+| `lcw99/DistilQwen_100k_korean`, `columns=` | **실패**: 원본이 JSONL이라 JSON builder에는 `columns`가 없다 |
+| 같은 데이터의 자동 변환 parquet(`hf://datasets/<id>@refs%2Fconvert%2Fparquet/default/train/*.parquet`)를 `load_dataset("parquet", ..., streaming=True, columns=["instruction_kr"])` | 동작. 질문 열만 2,000행 6.5초 |
+| `pyarrow.parquet.read_table(<hf:// 경로>, filesystem=HfFileSystem(), columns=..., filters=...)` | 동작(필요한 열만 원격에서 읽음) |
+
+### 1.2 추출 방식
+
+1. 데이터셋마다 **두 개의 revision을 기록**한다: 원본 저장소 `main`의 커밋 SHA, 자동 변환 parquet 브랜치 `refs/convert/parquet`의 커밋 SHA. 읽기는 변환 parquet의 SHA로 고정한다(원본 형식이 JSONL이어도 열 선택이 가능).
+2. **1단계(질문만)**: 질문 열(+ 필요하면 주제·범주 열)만 읽어 개념 매칭·점수를 계산한다. 답 열은 읽지 않는다.
+3. **2단계(후보만)**: 후보로 남은 행의 답만 읽는다. 행 위치(파일, row group, 행 번호)로 해당 row group의 답 열만 읽는다.
+4. **저장**: 데이터셋 전체를 저장하지 않는다. 후보 행과 그 출처 정보만 `data_private/selection/<version>/`에 저장한다(§4).
+5. **기존 다운로드 재사용**: 감사 때 받은 parquet(`~/.cache/ktide_public_audit/`)는 datasets-server가 제공한 변환 parquet이므로, 그 파일 SHA-256과 변환 브랜치 SHA를 기록하고 1·2단계 입력으로 그대로 쓴다. 새 데이터셋만 원격에서 열 단위로 읽는다.
+6. 주제 열이 있는 데이터(khrisham의 `topic`·`category`, GLAN의 `subject`)는 `filters=`로 먼저 줄인다. 자유 텍스트 키워드는 Parquet 통계로 거를 수 없으므로 1단계에서 질문 열을 읽어 처리한다.
+
+---
+
+## 2. 선별 타당성 검증 (주장 A)
+
+### 2.1 독립성 원칙
+
+| 역할 | 수행자 | 이유 |
+|---|---|---|
+| 선별 점수(키워드·BM25·의미 유사도) | 결정적 스크립트(`ktide`) | 재현 가능 |
+| 형식 재작성 | Codex(`gpt-6.2-sol`) | 기존 교사 |
+| 재작성 결과 검증 | Claude | 작성자-검증자 분리(CKU와 같은 방식) |
+| **Gold 라벨** | Claude(선별 점수·결정을 **보지 않고** 라벨) + **사용자 표본 검토** | 선별기가 자기 정확도를 평가하지 않게 |
+| Gold 라벨 신뢰도 | 사용자-Claude 일치도(Cohen's κ) | Claude 라벨이 사용자 판단과 맞는지 확인 |
+
+- Gold 라벨 작업에는 행의 원문만 보여 주고, 어느 선별 방법이 골랐는지, 점수가 얼마인지는 숨긴다.
+- 사용자 검토 표본에서 κ가 0.6 미만이면 라벨 지침을 고친 뒤 다시 라벨링하고, 사용자 라벨을 정답으로 쓴다.
+- Claude는 재작성 검증에도 쓰이므로 완전한 독립은 아니다. 그래서 Gold의 **정답성(answer correctness)** 라벨은 사용자 검토 표본으로 별도 보고한다.
+
+### 2.2 Gold Relevance Set 구성
+
+**모집단**: 라이선스 필터와 기본 품질 조건(빈 답 없음, 언어 확인)을 통과한 모든 후보 행.
+
+**층화**: 선별 결정 × 데이터셋 × 점수 구간.
+
+| 층 | 의미 | 표본 수(제안) |
+|---|---|---:|
+| 채택 영역(어느 방법이든 상위로 고른 행), 점수 상·중·하 | Precision 추정, PR 곡선의 고점수 쪽 | 데이터셋 4개 × 3구간 × 20 = 240 |
+| 키워드는 걸렸지만 제외된 행 | 키워드 오탐·의미 유사도 경계 | 4 × 15 = 60 |
+| **키워드에 안 걸린 행**(제외 영역) | **False Negative**: 표기가 다른 관련 행 | 4 × 25 = 100 |
+| 합계 | | **400** |
+
+- 데이터셋 4개는 후보 풀의 우선순위 데이터(khrisham, smolify, AI-Glossary, DistilQwen_100k_korean). 나머지는 표본이 작으면 합친다.
+- 제외 영역은 관련 행의 비율이 낮을 것이므로, 의미 유사도 점수로 다시 나눈 하위층에서 고르게 뽑아 희귀한 FN도 잡히게 한다.
+- 사용자 검토: 400개 중 층별로 **100개**(채택 50, 제외 50).
+- 선별 방법을 정하기 **전에** 뽑고 고정한다(seed 기록). 방법을 고친 뒤에도 같은 Gold로 비교한다. 방법 개발 중 Gold를 보며 규칙을 맞추면 과적합이므로, 400개를 개발용 200 / 보고용 200으로 나누고 최종 수치는 보고용으로만 낸다.
+
+**라벨 항목(행마다)**
+
+| 항목 | 값 |
+|---|---|
+| relevant | 질문이 어떤 CKU 개념 **자체**를 묻는가(예/아니오) |
+| cku_ids | 관련 CKU ID(여러 개 가능) |
+| question_type | 정의 / 원리 / 목적 / 한계 / 비교 / 오해 / 결과 / 계산 / 기타 |
+| answer_correct | 원문 답이 CKU와 맞는가(맞음 / 부분 / 틀림 / 판단 불가) |
+| usable | 1~2문장 형식으로 옮길 수 있는가(문맥 의존·코드 과제면 아니오) |
+
+### 2.3 지표
+
+층화 표본에서 모집단 값을 추정하므로 층 가중치를 쓴다. 층 h의 모집단 행 수를 $N_h$, 표본 수를 $n_h$, 표본 중 관련 행 비율을 $\hat p_h$라 하면
+
+- 관련 행 수 추정: $\hat R = \sum_h N_h \hat p_h$
+- 방법 M이 채택한 층 집합 $S_M$에 대해
+  $$\text{Precision}_M = \frac{\sum_{h\in S_M} N_h \hat p_h}{\sum_{h\in S_M} N_h},\qquad \text{Recall}_M = \frac{\sum_{h\in S_M} N_h \hat p_h}{\hat R},\qquad F_1 = \frac{2PR}{P+R}$$
+- 구간: 층 안에서 재표본하는 bootstrap(층별 크기 유지) 95% CI. 표본이 작은 층은 CI가 넓게 나오는 대로 보고한다.
+
+| 지표 | 정의 | 비고 |
+|---|---|---|
+| Precision / Recall / F1 | 위 식, 관련성 기준 | 방법별, 데이터셋별 |
+| Concept Coverage | 174개념 중 관련·정확(`relevant ∧ answer_correct=맞음`) 행이 k개 이상인 개념 수, k=1·3 | keyword / gold 추정 / verified 세 단계로 따로 |
+| Question Type Coverage | 개념 × 질문 유형 칸 중 채워진 칸의 비율 | 도메인 294와 합친 상태로도 계산 |
+| Answer Correctness | 채택 행 중 원문 답이 맞는 비율(Gold), 재작성 후 검증 통과율 | 사용자 표본으로 따로 보고 |
+| Duplicate Rate | 채택 집합 안의 정확 중복 + 근접 중복(3-gram Dice ≥ 0.8 또는 임베딩 코사인 ≥ 0.9) 비율, 도메인 294와의 근접 중복 비율 | |
+| Evaluation Leakage Rate | 재작성된 한국어 질문이 평가셋 420문항과 근접 중복인 비율(3-gram ≥ 0.8, 임베딩 ≥ 0.9 둘 다), unseen 25개념 매칭 행 비율 | 0이 목표. 걸리면 제외 |
+
+---
+
+## 3. 학습 기여도 검증 (주장 B): 통제 실험
+
+### 3.1 단계 1 — 선별 방법 비교 (같은 수량, 같은 예산)
+
+공개 QA **500행**(M 규모), 같은 도메인 데이터(294: 학습 280 + 고정 검증 14), 같은 학습 예산(답 토큰 × epoch 동일), 같은 재작성·검증 파이프라인.
+
+| 실험군 | 선별 | 정의 |
+|---|---|---|
+| Domain Only | — | 도메인 280만(이미 있는 M2 data-v1 결과를 재사용하지 않고 같은 코드·고정 검증으로 다시 학습) |
+| Random | 무작위 | 라이선스·기본 품질·재작성·검증을 통과한 후보 풀에서 seed로 무작위 500 |
+| Keyword | 키워드 + BM25 | CKU 용어로 매칭된 행을 BM25 점수(질의 = CKU 용어·정의) 순으로 500 |
+| Semantic | 의미 유사도 | 질문 임베딩과 CKU 카드(정의·원리)·도메인 질문의 최대 코사인 순으로 500(InsTa의 임베딩 유사도 선택을 예시 단위로 옮긴 것) |
+| Proposed | 결합 + 품질 + 층화 | Keyword ∪ Semantic 후보 → Gold 개발 세트로 정한 점수 임계 → 개념 × 질문 유형 층화(개념당 상한), 도메인에 적은 개념 우선 |
+
+- 모든 실험군이 **같은 후보 풀**과 **같은 재작성·검증**을 거친 행만 쓴다(선별 기준 외의 차이 제거).
+- 토큰 예산은 답 토큰 합으로 맞춘다. 재작성 후 길이가 비슷하므로 행 수가 같으면 거의 같지만, 차이가 5%를 넘으면 행 수로 조정한다.
+- 반복: 1차 비교는 seed 1개, 상위 두 방법은 seed 3개로 다시 학습해 seed 변동을 확인한다.
+- 판정: dev 156문항 paired CI(`judge_uncertainty.md` §4.4). "Proposed가 Random보다 낫다"는 CI가 0을 넘을 때만.
+- LESS(기울기 기반)는 이 단계에서 넣지 않는다. 비용이 크고(LESS Table 4: warmup 66h, 기울기 계산 48h, A100), 무작위·키워드·의미 유사도와의 차이가 확인된 뒤 추가 비교로만 고려한다.
+
+### 3.2 단계 2 — 규모 (단계 1에서 이긴 방법만)
+
+250 / 500 / 1,000 / 2,000(같은 순위 목록의 앞부분, 중첩). 각 규모에서 같은 epoch와 같은 토큰 예산 두 가지로 학습. Random도 500·1,000에서 함께 학습해 "규모 효과가 선별 방법에 따라 다른가"를 본다. 지표: 정확도, constraints, 학습 시간, 재작성·검증·채점 호출 수.
+
+### 3.3 Ablation (필요한 것만)
+
+- **채택**: 질문 유형 그룹 하나 — 비교형 행을 뺀 Proposed vs 전체 Proposed. dev-0210 같은 비교 문항 실패(리뷰)를 직접 겨냥하므로 가치가 있다. 단계 1에서 Proposed가 Random을 이길 때만 한다.
+- **제외**: 개념 그룹별(도메인 10개) ablation — 그룹당 dev 문항이 4~25개라 MDE보다 작은 차이를 구분할 수 없다(`judge_uncertainty.md` §3). 질문 유형 전체 ablation — 실험 수가 많아 비용 대비 정보가 적다.
+
+---
+
+## 4. 데이터 출처 추적 (Provenance)
+
+후보 행 하나당 한 레코드(`data_private/selection/<version>/candidates.jsonl`):
+
+```json
+{
+  "candidate_id": "sha256(dataset|revision|split|row_id)[:16]",
+  "source": {"dataset": "khrisham/deep-learning-domain-qa", "url": "https://huggingface.co/datasets/...",
+             "main_revision": "<sha>", "parquet_revision": "<refs/convert/parquet sha>",
+             "config": "default", "split": "train", "file": "0000.parquet", "row_group": 0, "row_index": 123,
+             "license": "apache-2.0", "file_sha256": "<cached parquet sha256>"},
+  "original": {"question": "...", "answer": "...", "content_sha256": "..."},
+  "matching": {"cku_ids": ["adam"], "keyword_terms": ["Adam"], "bm25": 7.3, "semantic": 0.81,
+               "semantic_model": "<id@revision>"},
+  "decision": {"method": "proposed", "selected": true, "rank": 57, "reasons": ["score>=t", "stratum adam/definition"],
+               "excluded_reason": null},
+  "question_type": {"label": "definition", "by": "rule|claude", "gold": null},
+  "rewrite": {"by": "codex gpt-6.2-sol", "prompt_sha256": "...", "question_ko": "...", "answer_ko": "...",
+              "date": "..."},
+  "verification": {"by": "claude", "verdict": "correct|fixed|rejected", "cku_ref": "adam", "note": "..."},
+  "leakage": {"eval_max_trigram": 0.21, "eval_max_cosine": 0.44, "unseen_concept": false, "passed": true},
+  "gold": {"in_gold_set": false, "split": null}
+}
+```
+
+- **데이터셋 버전**: 선별 설정(방법, 임계값, 층화 규칙, 규모, seed), 입력 revision 목록, 코드 커밋을 하나의 `selection_config.json`으로 저장하고, 결과 학습 파일의 SHA-256과 `sha256(config + 입력 revision + 코드 커밋)`을 버전 ID로 쓴다.
+- **재구성**: 같은 config와 seed로 `ktide` 선별 스크립트를 다시 돌리면 같은 `candidate_id` 목록과 같은 학습 파일 해시가 나와야 한다. 재작성은 LLM 호출이라 다시 돌리면 달라지므로, 재작성 결과는 레코드에 저장된 것을 쓰고 재실행하지 않는다(재작성 프롬프트 해시로 추적).
+- W&B: 선별 결과를 데이터 run(`stage=data`, `condition=selection-<method>-<size>`)으로 기록하고, 입력 데이터셋 revision과 출력 학습 파일 해시를 `input_datasets`/`output_datasets`에 둔다(기존 receipt 체계).
+
+---
+
+## 5. W&B 시각화
+
+선별 데이터 run(job_type `data`)과 학습·평가 run(기존)으로 나눈다. 값이 측정되기 전에는 패널만 둔다.
+
+| 시각화 | 목적 | 구현 | Metric key / 데이터 |
+|---|---|---|---|
+| 단계별 채택·제외 수량 | 어느 단계에서 얼마나 걸러지는지(깔때기) | 데이터 run summary + 막대 | `selection/funnel/{candidates,license_ok,matched,quality_ok,dedup_ok,leakage_ok,rewritten,verified,selected}` |
+| Data Selection Confusion Matrix | 선별 결정 vs Gold 관련성 | `wandb.plot.confusion_matrix`(Gold 보고용 200) | `selection/gold/confusion/<method>` (TP·FP·FN·TN은 summary `selection/gold/<method>/{tp,fp,fn,tn}`) |
+| Precision–Recall Curve | 점수 임계값에 따른 trade-off, 임계 선택 근거 | 층 가중 P·R을 임계값마다 계산해 `wandb.Table` → `wandb.plot.line_series` | `selection/gold/pr/<method>` 표(열: threshold, precision, recall), summary `selection/gold/<method>/{precision,recall,f1}` + `_ci95_low/_high` |
+| CKU별 Concept Coverage Heatmap | 개념별로 몇 행이 채워졌나(keyword/gold/verified) | matplotlib heatmap 이미지(기존 heatmap 방식) | `selection/heatmap/coverage` 이미지, summary `coverage/{keyword,gold_relevant,verified}/ge{1,3}` |
+| Concept × Question Type Matrix | 유형 편향과 빈 칸 | heatmap 이미지(도메인 + 선택 합산) | `selection/heatmap/concept_type`, summary `coverage/type_cells_filled` |
+| Selection Method vs Accuracy | 주장 B의 핵심 비교 | 평가 run을 `config.selection.method`로 그룹, 막대 + CI | `reference/score/during_development/mean`, `uncertainty/reference/score/ci95_{low,high}`, `rubric/accuracy/...` |
+| Dataset Size vs Accuracy | 규모 효과와 포화 | 평가 run의 `config.data.public_rows` x축, method 별 선 | 위 정확도 키 |
+| Accuracy–Cost Pareto Frontier | 비용 대비 최선 | 점 그래프(x `cost.total_gpu_hours` 또는 `cost.llm_calls`, y 정확도) + Pareto 점 표시(스크립트로 계산한 `pareto=true` config) | `cost.{gpu_hours,rewrite_calls,verify_calls,judge_calls}`, 정확도 키 |
+
+선별 run은 `study_phase=selection` 저장 뷰로 따로 묶어 통제 실험(M1~M4) 뷰와 섞지 않는다.

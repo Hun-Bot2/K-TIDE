@@ -28,6 +28,8 @@ W&B Public API로 `hun-bot/ktide`를 조회했다. 평가 Run 3개(B0 두 개, M
 
 ## 데이터 선별·규모 실험 시각화 계획 (2026-11-26 추가, 미구현)
 
+선별 데이터 run의 패널(깔때기, Gold 혼동 행렬, PR 곡선, 개념 커버리지 heatmap, 개념 × 유형 행렬)과 metric key는 `selection_validation.md` §5에 있다. 아래는 학습·평가 run 쪽 패널이다.
+
 `experiment_plan.md`의 실험군을 위한 패널 설계다. **측정 전에는 패널만 만들고 값을 채우지 않는다.**
 run config에 새 키를 둔다: `data.selection`(none/random/targeted), `data.public_rows`, `data.domain_rows`,
 `data.answer_tokens`, `data.concepts_covered`, `data.diversity`(진단용), `train.mode`(domain/public/mixed/sequential),
