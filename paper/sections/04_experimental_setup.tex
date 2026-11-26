@@ -50,6 +50,7 @@ Each answer is scored on accuracy, relevance and constraint compliance (1--5 eac
 The judge is \texttt{gpt-6.2-sol} with medium reasoning effort, run through the Codex CLI in an empty working directory with no project context.
 Answers are judged in batches of 20 per call; averages are recomputed from the sub-scores, and the raw judge output is kept.
 Answers are anonymized, so the judge never sees the model name or training condition.
+Because the terminology factor changes how terms are spelled, we verified that the judge does not reward English spelling by itself (Appendix~\ref{app:judge-probe}).
 
 \paragraph{Judge variance and human agreement.}
 In a pilot, judging the same answers twice changed at least one sub-score for most items.

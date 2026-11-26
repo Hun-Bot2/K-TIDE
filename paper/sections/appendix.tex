@@ -34,3 +34,33 @@ The final validation loss was 1.6828 for the pilot and 1.6721 for the FP16 run.
 These numbers describe the two runs only; we do not draw conclusions about precision from them.
 
 \input{generated/precision_tables}
+
+\section{Judge sensitivity to term spelling}
+\label{app:judge-probe}
+
+The terminology factor changes how answers spell technical terms, and the model trained with English terms preserved (M2) received higher judge scores than its translated counterpart (M1) on the development split.
+Before attributing this difference to the models, we tested whether the judge rewards English spelling by itself.
+
+\paragraph{Probe.}
+We made counterfactual copies of the development answers of both models in which only the spelling of technical terms changes.
+For M1 we wrote Korean terms in their designated English form (to\_en); for M2 we wrote English terms and acronyms in Korean (to\_ko), following the same translation policy as the M1 training data, which expands acronyms into Korean phrases.
+The rewrite was done by \texttt{gpt-6.2-sol} (medium reasoning) under an instruction to change term spelling only and to keep content, errors included, unchanged.
+All 156 answers of each run were rewritten; 114 (to\_en) and 109 (to\_ko) changed, and the rest contained no term to change.
+We checked every rewrite automatically (share of non-term tokens kept verbatim, required-term hits before and after) and inspected the lowest-scoring cases by hand.
+Three departures from a pure spelling change remain: in to\_ko, expanding acronyms lengthened five answers by more than three words (at most from 14 to 30 words); one degenerate repetitive answer was shortened by the rewriter in to\_en; and one acronym that the original answer had glossed incorrectly was expanded to its correct name in to\_ko.
+The original and the rewritten answers were each scored twice by the same judge, and we compare per-item means over the two passes with a paired bootstrap.
+The pass-1 versus pass-2 difference on the unchanged original answers gives the judge's own run-to-run variation.
+
+\paragraph{Results.}
+Table~\ref{tab:judge-probe} lists the differences.
+Changing term spelling in either direction moved the judge total by $-0.011$ and $-0.017$ points, the accuracy and relevance sub-scores by less than the pass-to-pass variation, and the reference-based score by less than $0.005$; every confidence interval for these metrics includes zero.
+The only interval that excludes zero is the constraint sub-score for to\_ko ($-0.071$), which matches the answers that the acronym expansion made longer.
+We find no evidence that the judge scores English term spelling as more accurate.
+
+The direct comparison of the two trained models on the same items shows M2 above M1 by $0.156$ in judge total, with an interval that excludes zero, and by $0.151$ in the constraint sub-score, also excluding zero.
+The intervals for the accuracy and relevance sub-scores and for the reference-based score include zero.
+Because spelling alone did not move the judge, the M2--M1 difference comes from what the two models wrote, mainly in constraint compliance.
+One plausible route is answer length: the translation policy of M1 expands acronyms into longer Korean phrases, and the to\_ko probe shows that this lowers the constraint score.
+Both models come from a single training run each, so seed variance is not included in these intervals.
+
+\input{generated/judge_probe_table}
