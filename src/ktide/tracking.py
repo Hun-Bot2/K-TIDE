@@ -148,6 +148,9 @@ class Receipt:
             "M1": "M1 · Training data (translated terms)",
             "M2": "M2 · Training data (English terms preserved)",
             "lecture-only": "Lecture-only QA build (shared by M1/M2)",
+            "M3": "M3 · Training data (CKU, translated terms)",
+            "M4": "M4 · Training data (CKU, English terms preserved)",
+            "cku-enriched": "CKU-enriched QA build (shared by M3/M4)",
         }
         if self.condition.startswith("CKU-"):
             return self.condition + " · Knowledge dataset"
@@ -424,6 +427,33 @@ def collect_runs(root: Path) -> list[Receipt]:
     return records
 
 
+def training_views(directory: Path, qc: dict, version: str, pairs) -> list[Receipt]:
+    """One data receipt per condition: the answer field it trains on (dataset view)."""
+    out = []
+    for condition, variant in pairs:
+        rows = load_qa([directory / "qa.jsonl"], variant)
+        view = f"{condition}-train@" + sha256_json(
+            [[row["question"], row["answer"]] for row in rows]
+        )
+        words = qc["mean_words"][f"answer_{variant}_ko"]
+        view_metrics = {"train/examples": len(rows)}
+        view_metrics.update(metric_fields({"mean_words": words}, ("mean_words",), "answer"))
+        out.append(
+            Receipt(
+                ("course", "research"),
+                "controlled",
+                condition,
+                "data",
+                "not_applicable",
+                view,
+                (version,),
+                (view,),
+                view_metrics,
+            )
+        )
+    return out
+
+
 def collect_data(root: Path) -> list[Receipt]:
     """Dataset build receipts from data_private/ (CKU versions, lecture-only QA)."""
     records = []
@@ -493,26 +523,37 @@ def collect_data(root: Path) -> list[Receipt]:
             metrics,
         )
     )
-    for condition, variant in (("M1", "translated"), ("M2", "preserved")):
-        rows = load_qa([directory / "qa.jsonl"], variant)
-        view = f"{condition}-train@" + sha256_json(
-            [[row["question"], row["answer"]] for row in rows]
+    records += training_views(directory, qc, version, (("M1", "translated"), ("M2", "preserved")))
+    lecture_version, cku_version = version, parent[0]
+
+    # M3/M4: the same questions answered from CKU v3 (ktide.train_data.enriched_qa), built once
+    directory = private / "train/m3_enriched"
+    if (directory / "qa.jsonl").is_file():
+        qc = read_json(directory / "qc.json")
+        version = dataset_version(
+            "cku-enriched", directory / "qa.jsonl", directory / "term_translations.json"
         )
-        words = qc["mean_words"][f"answer_{variant}_ko"]
-        view_metrics = {"train/examples": len(rows)}
-        view_metrics.update(metric_fields({"mean_words": words}, ("mean_words",), "answer"))
+        metrics = metric_fields(qc, ("qa_count", "failure_count"), "qc")
+        metrics.update(
+            metric_fields(
+                qc, ("similarity_to_m1_answer_mean", "identical_to_m1_answer"), "vs_lecture_only"
+            )
+        )
         records.append(
             Receipt(
                 ("course", "research"),
                 "controlled",
-                condition,
+                "cku-enriched",
                 "data",
                 "not_applicable",
-                view,
+                version,
+                (lecture_version, cku_version),
                 (version,),
-                (view,),
-                view_metrics,
+                metrics,
             )
+        )
+        records += training_views(
+            directory, qc, version, (("M3", "translated"), ("M4", "preserved"))
         )
     return records
 
