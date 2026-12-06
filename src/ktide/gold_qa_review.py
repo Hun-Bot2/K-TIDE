@@ -64,6 +64,8 @@ def load_items() -> list[dict]:
                 "touches_public_qa_concept": r.get("touches_public_qa_concept", False),
                 "question": r["question"],
                 "answer": r["answer"],
+                "answer_words": word_count(r["answer"]),
+                "answer_sentences": sentence_count(r["answer"]),
                 "verification": verify.get(r["gold_qa_id"]),
             }
         )
