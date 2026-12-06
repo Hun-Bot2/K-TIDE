@@ -475,6 +475,7 @@ def collect_data(root: Path) -> list[Receipt]:
     records = []
     private = root / "data_private"
     parent = ()
+    cku_versions = {}
     for variant in ("v1", "v2", "v2_1", "v3", "v3_1"):
         path = private / "knowledge" / f"cku_{variant}.jsonl"
         label = f"CKU-{variant.replace('_', '.')}"
@@ -503,6 +504,7 @@ def collect_data(root: Path) -> list[Receipt]:
         )
 
         parent = (version,)
+        cku_versions[variant] = version
 
     directory = private / "train/m1_lecture_only"
     coverage = read_json(directory / "coverage.json")
@@ -540,7 +542,8 @@ def collect_data(root: Path) -> list[Receipt]:
         )
     )
     records += training_views(directory, qc, version, (("M1", "translated"), ("M2", "preserved")))
-    lecture_version, cku_version = version, parent[0]
+    # M3/M4 were built from CKU v3 (ktide.train_data.enriched_qa), not from later CKU versions
+    lecture_version, cku_version = version, cku_versions["v3"]
 
     # M3/M4: the same questions answered from CKU v3 (ktide.train_data.enriched_qa), built once
     directory = private / "train/m3_enriched"
