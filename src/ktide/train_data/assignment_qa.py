@@ -128,7 +128,20 @@ def main(argv=None) -> int:
         help="earlier output dir: keep its en-form items, regenerate ko/abbr-form items under the "
         "term rules below and the items flagged in its verify/claude_verification_*.jsonl",
     )
+    ap.add_argument(
+        "--resume",
+        action="store_true",
+        help="with --repair-from: keep items already regenerated in --out (e.g. after a usage limit) "
+        "and generate only the missing ones; the previous partial file is kept as qa.partial.jsonl",
+    )
     args = ap.parse_args(argv)
+    partial = {}
+    if args.resume and (args.out / "qa.jsonl").exists():
+        (args.out / "qa.jsonl").rename(args.out / "qa.partial.jsonl")
+    if args.resume and (args.out / "qa.partial.jsonl").exists():
+        partial = {
+            json.loads(x)["qa_id"]: json.loads(x) for x in open(args.out / "qa.partial.jsonl")
+        }
     if (args.out / "qa.jsonl").exists():
         raise SystemExit(f"{args.out}/qa.jsonl exists; never overwritten")
     cards = {json.loads(x)["concept_id"]: json.loads(x) for x in open(CKU)}
@@ -172,6 +185,11 @@ def main(argv=None) -> int:
                     "question": r["question_ko"],
                     "answer": r["answer_preserved_ko"],
                 }
+    for qa_id, r in partial.items():  # resumed: already regenerated under the new rules
+        if redo_ids and qa_id in redo_ids and r.get("repaired"):
+            results[qa_id] = {"question": r["question_ko"], "answer": r["answer_preserved_ko"]}
+            redo_ids.discard(qa_id)
+            notes.pop(qa_id, None)
     # term-form rules: abbreviations only where the concept map has one; Korean only as the
     # concept map's Korean name, and English when that name is not in common use
     for it in items:
@@ -281,7 +299,10 @@ def main(argv=None) -> int:
                 "domain": concepts.get(it["concepts"][0], {}).get("domain"),
                 "question_type": it["type"],
                 "question_form": it["form"],
-                "repaired": bool(redo_ids and it["qa_id"] in redo_ids),
+                "repaired": bool(
+                    (redo_ids and it["qa_id"] in redo_ids)
+                    or partial.get(it["qa_id"], {}).get("repaired")
+                ),
                 "question_ko": r["question"],
                 "answer_preserved_ko": r["answer"],
                 "evidence": [
@@ -305,7 +326,9 @@ def main(argv=None) -> int:
         if kept
         else None,
         "cku": str(CKU.relative_to(REPO_ROOT)),
-        "repair_from": str(args.repair_from.relative_to(REPO_ROOT)) if args.repair_from else None,
+        "repair_from": str(args.repair_from.resolve().relative_to(REPO_ROOT))
+        if args.repair_from
+        else None,
         "regenerated": len(redo_ids) if redo_ids else None,
         "gold_excluded": str(GOLD.relative_to(REPO_ROOT)),
         "sha256_qa": hashlib.sha256((args.out / "qa.jsonl").read_bytes()).hexdigest(),
