@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold 라벨링</title>
+<style>
+  :root { --bg:#fcfcfb; --ink:#1b1b1a; --ink2:#5b5a56; --line:#e4e3df; --accent:#1f77b4; --ok:#2ca02c; --card:#ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --ink:#ecebe7; --ink2:#a9a8a3; --line:#33332f; --card:#1f1f1d; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Apple SD Gothic Neo", "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; z-index:2; }
+  header b { font-size:16px; }
+  .progress { color:var(--ink2); }
+  main { max-width:880px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .label { color:var(--ink2); font-size:13px; margin:14px 0 4px; }
+  .text { white-space:pre-wrap; word-break:break-word; max-height:280px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  .row button { border:1px solid var(--line); background:transparent; color:var(--ink); padding:6px 10px; border-radius:8px; cursor:pointer; font:inherit; }
+  .row button.on { border-color:var(--accent); background:var(--accent); color:#fff; }
+  input[type=text], textarea { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:inherit; }
+  .chips span { display:inline-block; border:1px solid var(--accent); border-radius:12px; padding:2px 8px; margin:4px 4px 0 0; cursor:pointer; font-size:13px; }
+  nav { display:flex; justify-content:space-between; margin-top:16px; gap:8px; }
+  nav button { padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; font:inherit; }
+  nav button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .saved { color:var(--ok); font-size:13px; }
+  .guide { color:var(--ink2); font-size:13px; }
+</style>
+</head>
+<body>
+<header><b>Gold Relevance 라벨링</b><span class="progress" id="progress"></span><span class="saved" id="saved"></span>
+  <span class="guide">지침: docs/research/gold_labeling_guide.md · 데이터셋·점수는 표시하지 않습니다</span></header>
+<main>
+  <div class="card">
+    <div class="label">질문</div><div class="text" id="q"></div>
+    <div class="label">답</div><div class="text" id="a"></div>
+
+    <div class="label">relevant — 질문이 CKU 개념 자체를 묻는가</div>
+    <div class="row" data-field="relevant"></div>
+    <div class="label">cku_ids — 개념 검색 후 Enter (여러 개 가능, 칩 클릭으로 삭제)</div>
+    <input type="text" id="cku" list="cku-list" placeholder="예: regularization, 정규화"><datalist id="cku-list"></datalist>
+    <div class="chips" id="chips"></div>
+    <div class="label">question_type</div><div class="row" data-field="question_type"></div>
+    <div class="label">answer_correct — 원문 답이 CKU와 맞는가</div><div class="row" data-field="answer_correct"></div>
+    <div class="label">usable — 1~2문장 한국어 답으로 옮길 수 있는가</div><div class="row" data-field="usable"></div>
+    <div class="label">note</div><textarea id="note" rows="2"></textarea>
+  </div>
+  <nav><button id="prev">← 이전</button><button id="next-empty">다음 미완료</button><button class="primary" id="next">저장 후 다음 →</button></nav>
+</main>
+<script>
+const OPTIONS = {
+  relevant: ["yes","no","unsure"],
+  question_type: ["definition","mechanism","purpose","limitation","comparison","misconception","result","calculation","other"],
+  answer_correct: ["correct","partial","wrong","cannot_judge"],
+  usable: ["yes","no"],
+};
+let items = [], concepts = [], labels = {}, idx = 0, cur = {};
+const $ = (id) => document.getElementById(id);
+function render() {
+  const it = items[idx]; if (!it) return;
+  cur = Object.assign({cku_ids: []}, labels[it.gold_id] || {});
+  $("q").textContent = it.question; $("a").textContent = it.answer; $("note").value = cur.note || "";
+  document.querySelectorAll(".row[data-field]").forEach(row => {
+    const f = row.dataset.field; row.innerHTML = "";
+    OPTIONS[f].forEach(v => { const b = document.createElement("button"); b.textContent = v;
+      if (cur[f] === v) b.classList.add("on");
+      b.onclick = () => { cur[f] = v; render2(); }; row.appendChild(b); });
+  });
+  chips(); progress();
+}
+function render2() { document.querySelectorAll(".row[data-field]").forEach(row => {
+  [...row.children].forEach(b => b.classList.toggle("on", cur[row.dataset.field] === b.textContent)); }); }
+function chips() { $("chips").innerHTML = ""; (cur.cku_ids||[]).forEach(id => { const s = document.createElement("span");
+  const c = concepts.find(x => x.id === id); s.textContent = c ? `${c.en} (${id})` : id;
+  s.onclick = () => { cur.cku_ids = cur.cku_ids.filter(x => x !== id); chips(); }; $("chips").appendChild(s); }); }
+function progress() { const done = items.filter(i => labels[i.gold_id] && labels[i.gold_id].relevant).length;
+  $("progress").textContent = `${idx+1} / ${items.length} · 완료 ${done}`; }
+async function save() {
+  const it = items[idx]; cur.note = $("note").value;
+  const r = await fetch("/api/label", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(Object.assign({gold_id: it.gold_id}, cur))});
+  if (r.ok) { labels[it.gold_id] = Object.assign({}, cur); $("saved").textContent = "저장됨"; setTimeout(()=>$("saved").textContent="",1200); }
+  else { $("saved").textContent = "저장 실패: " + (await r.text()); }
+}
+$("cku").addEventListener("keydown", e => { if (e.key !== "Enter") return; const v = e.target.value.trim().toLowerCase();
+  const c = concepts.find(x => x.id === v || x.en.toLowerCase() === v || x.ko === e.target.value.trim() || `${x.en} — ${x.ko} (${x.id})`.toLowerCase() === v);
+  if (c && !cur.cku_ids.includes(c.id)) { cur.cku_ids.push(c.id); chips(); } e.target.value = ""; });
+$("next").onclick = async () => { await save(); if (idx < items.length-1) { idx++; render(); } };
+$("prev").onclick = () => { if (idx > 0) { idx--; render(); } };
+$("next-empty").onclick = () => { const j = items.findIndex(i => !(labels[i.gold_id] && labels[i.gold_id].relevant)); if (j >= 0) { idx = j; render(); } };
+fetch("/api/items").then(r => r.json()).then(d => { items = d.items; concepts = d.concepts; labels = d.labels || {};
+  $("cku-list").innerHTML = concepts.map(c => `<option value="${c.en} — ${c.ko} (${c.id})">`).join("");
+  const j = items.findIndex(i => !(labels[i.gold_id] && labels[i.gold_id].relevant)); idx = j >= 0 ? j : 0; render(); });
+</script>
+</body>
+</html>
