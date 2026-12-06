@@ -1,6 +1,6 @@
 # Gold Relevance Set 라벨링 지침 (v1)
 
-`selection_validation.md` §2의 Gold Set을 라벨링할 때 Claude(독립 라벨러)와 사용자가 **같은 지침**을 따른다.
+`selection_validation.md` §2·§7의 Gold Set을 라벨링할 때 사용자(정답 라벨)와 Claude(보조 라벨, 독립 라벨러 아님)가 **같은 지침**을 따른다. 기준은 교수님 공개 QA의 형식이다(§7).
 라벨러는 질문과 답만 본다. 어느 데이터셋에서 왔는지, 키워드·의미 유사도 점수, 층, 선별 여부는 보지 않는다.
 
 ## 항목
