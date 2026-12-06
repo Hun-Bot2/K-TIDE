@@ -32,6 +32,7 @@ PRIVATE = REPO_ROOT / "data_private"
 OUT = PRIVATE / "train" / "assignment_v1"
 CKU = PRIVATE / "knowledge" / "cku_v3_1.jsonl"
 GOLD = PRIVATE / "selection" / "gold_qa_v1" / "gold_qa_final.jsonl"
+OVERRIDES = PRIVATE / "knowledge" / "term_overrides.json"  # concepts always written in English
 PROMPT_FILE = "prompts/codex_assignment_qa.md"
 CARD_FIELDS = (
     "core_answer_ko",
@@ -129,6 +130,12 @@ def main(argv=None) -> int:
         "term rules below and the items flagged in its verify/claude_verification_*.jsonl",
     )
     ap.add_argument(
+        "--targeted",
+        action="store_true",
+        help="with --repair-from: regenerate only the flagged items and the ko-form items that touch a "
+        "concept listed in term_overrides.json (instead of every ko/abbr-form item)",
+    )
+    ap.add_argument(
         "--resume",
         action="store_true",
         help="with --repair-from: keep items already regenerated in --out (e.g. after a usage limit) "
@@ -156,6 +163,9 @@ def main(argv=None) -> int:
         tri(q) for q in load_professor_notebook().questions
     ]
     other_grams += [tri(it["question_ko"]) for it in load_eval().values()]
+    english_only = (
+        set(json.loads(OVERRIDES.read_text())["english"]) if OVERRIDES.exists() else set()
+    )
     items = plan(cards, concepts, gold, args.seed)[: args.limit]
     results: dict[str, dict] = {}
     notes: dict[str, str] = {}
@@ -176,7 +186,13 @@ def main(argv=None) -> int:
                 "form": r["question_form"],
             }
             items.append(it)
-            if it["form"] in ("ko", "abbr") or it["qa_id"] in flagged:
+            if args.targeted:
+                redo = it["qa_id"] in flagged or (
+                    it["form"] == "ko" and english_only & set(it["concepts"])
+                )
+            else:
+                redo = it["form"] in ("ko", "abbr") or it["qa_id"] in flagged
+            if redo:
                 redo_ids.add(it["qa_id"])
                 if it["qa_id"] in flagged:
                     notes[it["qa_id"]] = flagged[it["qa_id"]]
@@ -200,7 +216,9 @@ def main(argv=None) -> int:
             it["term_hint"] = "약어로 쓸 것: " + ", ".join(dict.fromkeys(abbrs))
         elif it["form"] == "ko":
             names = [
-                f"{concepts[c].get('ko_name') or concepts[c]['canonical_term']}(영어: {concepts[c]['canonical_term']})"
+                f"{concepts[c]['canonical_term']}(영어 원어 그대로)"
+                if c in english_only
+                else f"{concepts[c].get('ko_name') or concepts[c]['canonical_term']}(영어: {concepts[c]['canonical_term']})"
                 for c in it["concepts"]
                 if c in concepts
             ]
