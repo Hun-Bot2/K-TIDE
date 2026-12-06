@@ -267,6 +267,22 @@ def collect_runs(root: Path) -> list[Receipt]:
                 )
                 for split, values in groups:
                     metrics.update(metric_fields(values, ("n", "mean"), f"{section}/{key}/{split}"))
+                # judge error range (items + passes), see ktide.evalset.uncertainty
+                band = source.get("uncertainty", {}).get(f"{section}/{key}")
+                if band:
+                    fields = {
+                        "judge_passes": band["n_passes"],
+                        "ci95_low": band["ci95"][0],
+                        "ci95_high": band["ci95"][1],
+                        **{
+                            f: band[f]
+                            for f in ("judge_sd", "item_agreement")
+                            if band[f] is not None
+                        },
+                    }
+                    metrics.update(
+                        metric_fields(fields, list(fields), f"uncertainty/{section}/{key}")
+                    )
                 # error-analysis slices (aggregates only) for the headline metrics
                 if (section, key) in BREAKDOWN_METRICS:
                     for facet in ("domain", "question_type", "term_form"):
@@ -459,7 +475,7 @@ def collect_data(root: Path) -> list[Receipt]:
     records = []
     private = root / "data_private"
     parent = ()
-    for variant in ("v1", "v2", "v2_1", "v3"):
+    for variant in ("v1", "v2", "v2_1", "v3", "v3_1"):
         path = private / "knowledge" / f"cku_{variant}.jsonl"
         label = f"CKU-{variant.replace('_', '.')}"
         version = dataset_version(label, path)
