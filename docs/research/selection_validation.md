@@ -3,6 +3,8 @@
 작성 2026-11-26. 설계 문서다. 아직 선별·재작성·학습을 실행하지 않았다.
 관련 문서: `dataset_audit.md`(후보 데이터), `data_v2_plan.md`(데이터 구성), `experiment_plan.md`(실험), `training_pipeline.md`(순서도), `literature_review.md`(근거).
 
+**각 필드·결정의 정당화(논문 근거용)는 `gold_design_rationale.md`에 모았다.**
+
 **두 가지 주장을 분리해서 검증한다.**
 
 | 주장 | 무엇으로 검증 | 어디서 |
