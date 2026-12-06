@@ -142,6 +142,22 @@ Judge 불확실성 관련 문헌(Miller, Rating Roulette 등)은 `judge_uncertai
 
 ---
 
+## 8-1. Large Language Monkeys
+
+| 항목 | 내용 |
+|---|---|
+| Title | Large Language Monkeys: Scaling Inference Compute with Repeated Sampling |
+| Publication | arXiv 2407.21787(v3, 2024-12-30). 학회 게재는 arXiv 페이지에서 확인되지 않음(preprint로 표기) |
+| URL | https://arxiv.org/abs/2407.21787 |
+| Code | 미확인 |
+| Reading Status | **부분 열람**(초록, §1~§3 원문, §4 이후·부록은 [요약]) |
+| Reading Date | 2026-12-06 |
+| Evidence | §2(coverage·pass@k 정의, 결과), §2.3 Table 1·Figure 4(비용), §3.1 Eq. 2–3(지수화된 멱법칙), Figure 7(다수결·보상 모델) |
+| Findings | 같은 문제를 여러 번 샘플링하면 "k개 중 하나라도 맞힐" 비율(coverage)이 4자릿수 범위에서 대략 로그-선형으로 오른다. 예: SWE-bench Lite에서 DeepSeek-Coder-V2 1회 15.9% → 250회 56%, MATH에서 Pythia-160M pass@1 0.27% → pass@10k 57%. **자동 검증기(단위 테스트, Lean 증명기)가 있을 때만** coverage가 실제 성공률이 된다. 검증기가 없으면 다수결·보상 모델 선택은 약 100~수백 샘플에서 정체(MATH, Llama-3-8B-Instruct: 100→10,000 샘플에서 40.50%→41.41%) |
+| Limitations | 저자: 확장 가능한 검증이 병목. 학습 데이터 생성에 쓰는 실험은 없음(읽은 범위) |
+| Applicability | **시험 시점 반복 샘플링은 불가**(채점 노트북이 greedy 1회 고정). 대신 **학습 데이터를 만들 때** 반복 샘플링 + 검증기로 맞는 답만 남기는 데 적용 가능. 계산 문항은 Python이 완전한 검증기. 이 논문은 "검증된 샘플로 학습하면 greedy 1회 정확도가 오른다"를 검증하지 않았으므로 그 부분은 우리 가설 |
+| Decision | **적용(데이터 구축 단계)**, 시험 시점 적용은 제외 |
+
 ## 9. 참고 문서 (논문 외)
 
 | 자료 | URL | 열람 | 내용 | 쓰임 |
