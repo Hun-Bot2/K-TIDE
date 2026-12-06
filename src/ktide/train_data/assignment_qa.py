@@ -122,6 +122,12 @@ def main(argv=None) -> int:
     ap.add_argument("--reasoning", default="high")
     ap.add_argument("--rounds", type=int, default=3)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument(
+        "--repair-from",
+        type=Path,
+        help="earlier output dir: keep its en-form items, regenerate ko/abbr-form items under the "
+        "term rules below and the items flagged in its verify/claude_verification_*.jsonl",
+    )
     args = ap.parse_args(argv)
     if (args.out / "qa.jsonl").exists():
         raise SystemExit(f"{args.out}/qa.jsonl exists; never overwritten")
@@ -138,24 +144,70 @@ def main(argv=None) -> int:
     ]
     other_grams += [tri(it["question_ko"]) for it in load_eval().values()]
     items = plan(cards, concepts, gold, args.seed)[: args.limit]
+    results: dict[str, dict] = {}
+    notes: dict[str, str] = {}
+    redo_ids = None
+    if args.repair_from:
+        prior = [json.loads(x) for x in open(args.repair_from / "qa.jsonl")]
+        flagged = {}
+        for path in sorted((args.repair_from / "verify").glob("claude_verification_*.jsonl")):
+            for v in (json.loads(x) for x in open(path)):
+                if v["verdict"] != "correct" or not v["question_ok"] or not v["style_ok"]:
+                    flagged[v["qa_id"]] = v.get("issue") or "검증에서 수정 필요"
+        items, redo_ids = [], set()
+        for r in prior:
+            it = {
+                "qa_id": r["qa_id"],
+                "type": r["question_type"],
+                "concepts": r["concepts"],
+                "form": r["question_form"],
+            }
+            items.append(it)
+            if it["form"] in ("ko", "abbr") or it["qa_id"] in flagged:
+                redo_ids.add(it["qa_id"])
+                if it["qa_id"] in flagged:
+                    notes[it["qa_id"]] = flagged[it["qa_id"]]
+            else:
+                results[it["qa_id"]] = {
+                    "question": r["question_ko"],
+                    "answer": r["answer_preserved_ko"],
+                }
+    # term-form rules: abbreviations only where the concept map has one; Korean only as the
+    # concept map's Korean name, and English when that name is not in common use
+    for it in items:
+        abbrs = [a for c in it["concepts"] for a in concepts.get(c, {}).get("abbreviations") or []]
+        if it["form"] == "abbr" and not abbrs:
+            it["form"] = "en"
+        if it["form"] == "abbr":
+            it["term_hint"] = "약어로 쓸 것: " + ", ".join(dict.fromkeys(abbrs))
+        elif it["form"] == "ko":
+            names = [
+                f"{concepts[c].get('ko_name') or concepts[c]['canonical_term']}(영어: {concepts[c]['canonical_term']})"
+                for c in it["concepts"]
+                if c in concepts
+            ]
+            it["term_hint"] = (
+                "한국어명으로 쓸 것: "
+                + ", ".join(names)
+                + ". 그 한국어명이 실제로 잘 쓰이지 않는 직역이면 영어 원어를 쓸 것. 새 한국어 조어를 만들지 말 것"
+            )
 
     examples = "\n".join(f"질문: {q}\n답: {a}" for q, a in public)
     body = (REPO_ROOT / PROMPT_FILE).read_text(encoding="utf-8").split("\n---\n", 1)[1].strip()
     head = f"[형식 예시]\n{examples}\n\n{body}\n\n문항:\n"
-    notes: dict[str, str] = {}
 
     def call(chunk):
         parts = []
         for it in chunk:
             cards_txt = "\n".join(f"[지식 카드]\n{card_text(cards[c])}" for c in it["concepts"])
             extra = f"\n[이전 결과의 문제] {notes[it['qa_id']]}" if it["qa_id"] in notes else ""
+            if it.get("term_hint"):
+                extra = f"\n[표기 용어] {it['term_hint']}" + extra
             parts.append(
                 f"[qa_id] {it['qa_id']}\n[질문 유형] {it['type']}\n[질문 표기] {it['form']}\n"
                 f"[개념] {', '.join(it['concepts'])}\n{cards_txt}{extra}"
             )
         return chunk, call_codex(head + "\n\n".join(parts) + "\n", args.model, args.reasoning)
-
-    results: dict[str, dict] = {}
 
     def problems(qa_id: str, q: str, a: str) -> list[str]:
         out = []
@@ -178,7 +230,8 @@ def main(argv=None) -> int:
                     break
         return out
 
-    todo = list(items)
+    todo = [it for it in items if redo_ids is None or it["qa_id"] in redo_ids]
+    print(f"items: {len(items)}, to generate: {len(todo)}", flush=True)
     for rnd in range(1, args.rounds + 1):
         if not todo:
             break
@@ -198,6 +251,8 @@ def main(argv=None) -> int:
                         }
         todo = []
         for it in items:
+            if redo_ids is not None and it["qa_id"] not in redo_ids:
+                continue  # kept items from the earlier run are not regenerated
             r = results.get(it["qa_id"])
             p = ["응답 누락"] if not r else problems(it["qa_id"], r["question"], r["answer"])
             if p:
@@ -226,6 +281,7 @@ def main(argv=None) -> int:
                 "domain": concepts.get(it["concepts"][0], {}).get("domain"),
                 "question_type": it["type"],
                 "question_form": it["form"],
+                "repaired": bool(redo_ids and it["qa_id"] in redo_ids),
                 "question_ko": r["question"],
                 "answer_preserved_ko": r["answer"],
                 "evidence": [
@@ -249,6 +305,8 @@ def main(argv=None) -> int:
         if kept
         else None,
         "cku": str(CKU.relative_to(REPO_ROOT)),
+        "repair_from": str(args.repair_from.relative_to(REPO_ROOT)) if args.repair_from else None,
+        "regenerated": len(redo_ids) if redo_ids else None,
         "gold_excluded": str(GOLD.relative_to(REPO_ROOT)),
         "sha256_qa": hashlib.sha256((args.out / "qa.jsonl").read_bytes()).hexdigest(),
     }
