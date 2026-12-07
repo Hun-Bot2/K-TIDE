@@ -53,6 +53,9 @@ KTIDE_CONDITION=A3 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --w
 ```
 
 full 실행이 끝나면 노트북이 결과 zip을 `results/<조건>/pool-v1+asg-v1.2/<run id>.zip`에 올리고 경로를 출력한다.
+모델도 함께 올린다(각 약 3 GB): 최종 패키지 `models/<조건>/<데이터>/<run id>.zip`, 2단계 조건(A2/A3)은 1단계 모델
+`models/<조건>/<데이터>/<run id>_stage1.zip`(2단계만 다시 돌릴 때 재사용). 업로드가 하나라도 실패하면 노트북이 오류로 끝난다.
+**출력에 `uploaded:` 줄이 모두 나온 것을 확인한 뒤에** Pod를 멈춘다(container disk는 지워진다).
 환경(GPU 이름, 패키지 버전)은 `train_config.json`과 `environment.json`에 남는다. 워크스테이션 결과와 GPU가 다르다는 점을 비교할 때 함께 적는다.
 
 ## 4. Mac에서 가져오기·채점
@@ -62,3 +65,15 @@ uv run python -m ktide.import_colab --hf results/A2/pool-v1+asg-v1.2/<run id>.zi
 uv run python -m ktide.evalset.score runs/main/A2/<run 폴더> --repeats 2 --split during_development --workers 4
 uv run python -m ktide.evalset.score runs/main/A2/<run 폴더> --repeats 2 --split gold_qa --workers 4
 ```
+
+## 5. 제출 모델 갱신 (채점으로 고른 모델만)
+
+제출 모델은 공개 model repo `HunBot/K-TIDE-Qwen2.5-1.5B`의 `qwen25_sft_model.zip`이다(파일 이름 고정, `MODEL_ZIP_URL` 불변, 이전 버전은 repo 커밋 기록에 남는다).
+채점 전에 덮어쓰지 않도록 기본은 꺼져 있다.
+
+```bash
+uv run python -m ktide.publish_model --hf models/A2/pool-v1+asg-v1.2/<run id>.zip         # 점검만(dry run)
+uv run python -m ktide.publish_model --hf models/A2/pool-v1+asg-v1.2/<run id>.zip --yes   # 업로드
+```
+
+교수님 `unpack_model`과 greedy 디코딩을 점검한 뒤에만 올린다. 이미 고른 레시피를 다시 돌릴 때는 실행 시 `KTIDE_PUBLISH=1`을 주면 노트북이 바로 갱신한다.
