@@ -42,6 +42,21 @@ PLACEMENT = {
 }
 
 
+# end-of-training scalars the HF W&B callback writes to the summary only (never to history)
+HF_END_KEYS = {
+    "train_runtime": "train/runtime_s",
+    "train_samples_per_second": "train/samples_per_second",
+    "train_steps_per_second": "train/steps_per_second",
+    "train_loss": "train/mean_loss",
+    "total_flos": "train/total_flos",
+}
+
+
+def end_of_training(summary) -> dict:
+    """HF summary-only scalars renamed into the train/ section, ready to log as one point."""
+    return {new: summary[old] for old, new in HF_END_KEYS.items() if summary.get(old) is not None}
+
+
 def parse(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--qa", type=Path, nargs="+", required=True)
@@ -405,15 +420,19 @@ def main(argv=None):
     write("finished", seconds)
     if run:
         numerics = monitor.report()
-        run.summary.update(
-            {k: v for k, v in numerics.items() if v is not None}
-            | {
-                "train/train_seconds": round(seconds, 1),
-                "train/n_train": len(train),
-                "train/n_val": len(val),
-                "train/trainable_params": trainable,
-            }
-        )
+        end = {k: v for k, v in numerics.items() if v is not None} | {
+            "train/train_seconds": round(seconds, 1),
+            "train/n_train": len(train),
+            "train/n_val": len(val),
+            "train/trainable_params": trainable,
+        }
+        end |= end_of_training(run.summary)
+        # one history row at the last step: a summary-only key draws an empty line panel
+        # ("no data for train/global_step") on the run page; a logged point does not
+        run.log(end | {"train/global_step": trainer.state.global_step})
+        for key in HF_END_KEYS:
+            if key in run.summary.keys():  # Summary has no __contains__
+                del run.summary[key]
         run.finish()
     if config["numerics"]["train/nonfinite_steps"]:
         print(f"[ktide] WARNING non-finite loss/grad values: {config['numerics']}")

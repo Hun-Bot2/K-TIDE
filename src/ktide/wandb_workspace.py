@@ -27,13 +27,15 @@ from pathlib import Path
 ENTITY, PROJECT = "hun-bot", "K-TIDE"
 VIEWS_FILE = Path(__file__).with_name("wandb_views.json")
 SPLIT = "during_development"
-# view name -> study phases shown (with the research tag and training/evaluation stages)
+# view name -> (run tag, study phases shown), with the training/evaluation stages.
+# Research views need the "research" tag; the assignment view uses "course", which every
+# research run also carries, so A1 is compared with M0-M4 on the same panels.
 VIEWS = {
-    "K-TIDE controlled (FP16)": ("baseline", "controlled"),
-    "K-TIDE pilot (BF16)": ("baseline", "pilot"),
+    "K-TIDE controlled (FP16)": ("research", ("baseline", "controlled")),
+    "K-TIDE pilot (BF16)": ("research", ("baseline", "pilot")),
+    "K-TIDE assignment (course)": ("course", ("baseline", "controlled", "optimization")),
 }
 LEGACY_VIEW = "K-TIDE experiments (managed)"  # the first saved view, reused as the controlled view
-FILTER_TAG = "research"
 FILTER_STAGES = ("training", "evaluation")
 # failed/crashed runs stay in the project (never deleted) but are hidden from the views
 FILTER_STATES = ("finished", "running")
@@ -184,28 +186,28 @@ def plan() -> list[tuple[str, list[dict]]]:
     ]
 
 
-def runset(phases):
+def runset(tag, phases):
     from wandb_workspaces import expr
 
     return [
-        expr.Tags().isin([FILTER_TAG]),
+        expr.Tags().isin([tag]),
         expr.Config("stage").isin(list(FILTER_STAGES)),
         expr.Config("study_phase").isin(list(phases)),
         expr.Metric("State").isin(list(FILTER_STATES)),
     ]
 
 
-def server_filter(phases) -> dict:
+def server_filter(tag, phases) -> dict:
     """The same policy as a W&B API query, to list the runs a view shows."""
     return {
-        "tags": {"$in": [FILTER_TAG]},
+        "tags": {"$in": [tag]},
         "config.stage": {"$in": list(FILTER_STAGES)},
         "config.study_phase": {"$in": list(phases)},
         "state": {"$in": list(FILTER_STATES)},
     }
 
 
-def build(phases):
+def build(tag, phases):
     import wandb_workspaces.reports.v2 as wr
     import wandb_workspaces.workspaces as ws
 
@@ -231,7 +233,7 @@ def build(phases):
     settings = ws.WorkspaceSettings(max_runs=50, x_axis="train/global_step")
     # one group per model (its training + evaluation runs), colored by palette.color
     runset_settings = ws.RunsetSettings(
-        filters=runset(phases),
+        filters=runset(tag, phases),
         groupby=[expr.Config(GROUP_KEY)],
         group_colors={label: color(label) for label in known_labels()},
     )
@@ -248,8 +250,8 @@ def save() -> dict[str, str]:
     views = json.loads(VIEWS_FILE.read_text()) if VIEWS_FILE.is_file() else {}
     if LEGACY_VIEW in views and next(iter(VIEWS)) not in views:
         views[next(iter(VIEWS))] = views.pop(LEGACY_VIEW)
-    for name, phases in VIEWS.items():
-        sections, settings, runset_settings = build(phases)
+    for name, (tag, phases) in VIEWS.items():
+        sections, settings, runset_settings = build(tag, phases)
         if name in views:
             workspace = ws.Workspace.from_url(_url(views[name]))
             workspace.name = name
@@ -278,13 +280,13 @@ def verify(views: dict[str, str]) -> dict:
 
     expected = {name: len(panels) for name, panels in plan()}
     out = {}
-    for name, phases in VIEWS.items():
+    for name, (tag, phases) in VIEWS.items():
         workspace = ws.Workspace.from_url(_url(views[name]))
         actual = {s.name: len(s.panels) for s in workspace.sections}
         saved = str(workspace.runset_settings.filters)
         if actual != expected:
             raise ValueError(f"{name}: sections differ: {actual} != {expected}")
-        if any(p not in saved for p in phases) or "condition" in saved or FILTER_TAG not in saved:
+        if any(p not in saved for p in phases) or "condition" in saved or tag not in saved:
             raise ValueError(f"{name}: unexpected run filter: {saved}")
         out[name] = {"panels": sum(actual.values()), "filter": saved}
     return out
@@ -307,9 +309,9 @@ def check() -> dict[str, list[dict]]:
     }
     api = wandb.Api(overrides={"base_url": "https://api.wandb.ai"}, timeout=20)
     out = {}
-    for name, phases in VIEWS.items():
+    for name, (tag, phases) in VIEWS.items():
         rows = []
-        for run in api.runs(f"{ENTITY}/{PROJECT}", filters=server_filter(phases)):
+        for run in api.runs(f"{ENTITY}/{PROJECT}", filters=server_filter(tag, phases)):
             present = set(run.summary.keys())
             if run.job_type == "training":
                 present |= {k for row in run.scan_history(page_size=50) for k in row}
