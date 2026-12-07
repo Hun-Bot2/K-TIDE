@@ -7,8 +7,14 @@ Steps:
   3. ZIP as a single folder; verify with the professor's own unpack_model, check that the effective
      decoding is greedy, and that the package is under the size limit.
 
+When the adapter was trained on a saved model (``init_model`` in train_config.json, stage 2 of the
+two-stage plan), the adapter is merged into that model; tokenizer files and generation_config.json
+still come byte-for-byte from the original base. ``--model-only`` stops after step 1 (merged FP16
+model folder, no ZIP or checks): used to turn a stage-1 LoRA run into the stage-2 starting model.
+
 Usage:
     python -m ktide.train.export --adapter outputs/M1/adapter --out outputs/M1/package [--name qwen25_sft_model]
+    python -m ktide.train.export --adapter outputs/S1/adapter --out outputs/S1 --name model --model-only
 """
 
 from __future__ import annotations
@@ -43,6 +49,7 @@ def main(argv=None):
     ap.add_argument("--adapter", type=Path, required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--name", default="qwen25_sft_model")
+    ap.add_argument("--model-only", action="store_true", help="merged model folder only")
     args = ap.parse_args(argv)
 
     import torch
@@ -60,10 +67,14 @@ def main(argv=None):
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
 
-    model = AutoModelForCausalLM.from_pretrained(base_dir, dtype=torch.float32)
+    weights_dir = Path(cfg["init_model"]) if cfg.get("init_model") else base_dir
+    model = AutoModelForCausalLM.from_pretrained(weights_dir, dtype=torch.float32)
     model = PeftModel.from_pretrained(model, args.adapter).merge_and_unload()
     model = model.to(torch.float16)
     model.save_pretrained(folder, safe_serialization=True)
+    if args.model_only:
+        print(json.dumps({"merged_model": str(folder), "weights_from": str(weights_dir)}))
+        return
     for name in COPY_FROM_BASE:
         shutil.copy2(base_dir / name, folder / name)
     for f in folder.iterdir():  # keep only files the evaluation notebook accepts
@@ -103,6 +114,7 @@ def main(argv=None):
         "files": sorted(f.name for f in folder.iterdir()),
         "professor_unpack_model": "ok",
         "base_files_identical": list(COPY_FROM_BASE),
+        "weights_from": str(weights_dir),
     }
     (args.out / "export_report.json").write_text(
         json.dumps(report, indent=1, default=str), encoding="utf-8"
