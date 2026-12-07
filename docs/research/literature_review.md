@@ -25,6 +25,7 @@ Judge 불확실성 관련 문헌(Miller, Rating Roulette 등)은 `judge_uncertai
 | Limitations | 저자: 교사 품질에 묶임, 도메인·언어 일반화는 범위 밖, 도메인 적용은 추가 작업 필요. 그 외: 영어 일반 벤치마크 중심, 데이터 규모·배치 등 재현 정보 누락 |
 | Applicability | black-box 단계(제약 아래 재작성, 선택, 검증)는 공개 데이터를 우리 답변 형식으로 다듬는 데 참고 가능. white-box는 교사 logits가 없어 불가 |
 | Decision | black-box 아이디어 **보류**(공개 데이터 재작성 단계에서 필요할 때만), white-box **제외**(logits 없음) |
+| 재확인(2026-12-07) | arXiv HTML v1 본문 재열람. **학습 방식(Full FT/LoRA)은 본문에 없다**(§4.1은 lr 1e-5, 3 epoch만). lr 1e-5는 보통 Full FT에서 쓰는 값이라 Full FT로 **추정**할 수 있으나 저자 서술은 아니다. 배치·optimizer·시퀀스 길이·정밀도·데이터 규모도 없다. 1.5B의 큰 향상은 지시 따르기 지표(IFEval strict-prompt 40.11 → 73.02 → 74.49)이고 MT-Bench STEM은 9.65 → 9.28로 오히려 낮다(Table 2). §5.2: 일반 도메인용이며 도메인 적용은 추가 작업이 필요하다고 명시 |
 
 ## 2. LESS
 
@@ -157,6 +158,20 @@ Judge 불확실성 관련 문헌(Miller, Rating Roulette 등)은 `judge_uncertai
 | Limitations | 저자: 확장 가능한 검증이 병목. 학습 데이터 생성에 쓰는 실험은 없음(읽은 범위) |
 | Applicability | **시험 시점 반복 샘플링은 불가**(채점 노트북이 greedy 1회 고정). 대신 **학습 데이터를 만들 때** 반복 샘플링 + 검증기로 맞는 답만 남기는 데 적용 가능. 계산 문항은 Python이 완전한 검증기. 이 논문은 "검증된 샘플로 학습하면 greedy 1회 정확도가 오른다"를 검증하지 않았으므로 그 부분은 우리 가설 |
 | Decision | **적용(데이터 구축 단계)**, 시험 시점 적용은 제외 |
+
+## 8-2. LoRA Learns Less and Forgets Less
+
+| 항목 | 내용 |
+|---|---|
+| Title | LoRA Learns Less and Forgets Less (Biderman et al.) |
+| Publication | TMLR 2024, arXiv 2405.09673 (v2, 2024-09-20) |
+| URL | https://arxiv.org/abs/2405.09673 |
+| Reading Status | **부분 열람**: Abstract, §1–3, §4.1–4.3, 그림 1–4 캡션, Table 1은 원문. §4.4 이후·부록 수치는 도구 요약으로만 확인(아래 [요약] 표시) |
+| Reading Date | 2026-12-07 |
+| Findings | Llama-2-7B만 사용. 코드·수학에서 지속 사전학습(CPT, 최대 20B 토큰)과 지시 미세조정(IFT, 약 100K 쌍·73M~103M 토큰)을 비교. **CPT에서는 LoRA가 모든 설정에서 Full FT보다 낮다**(코드 HumanEval 20B 토큰: Full 0.263, LoRA r=256 0.224). **IFT에서는 높은 rank가 Full FT에 근접**(코드: LoRA r=256 0.498 vs Full 0.497, r=64 0.417, r=16 0.358). LoRA는 원래 능력을 덜 잊는다(§4.2, 망각 정도는 rank로 조절). Full FT의 가중치 변화는 일반적인 LoRA rank보다 10~100배 높은 rank(Abstract). LoRA는 모든 linear 모듈, α=2r 권장. [요약] LoRA 최적 lr은 Full FT의 약 10배, 코드에서는 r 16~64로 부족 |
+| Limitations | 7B 한 크기만(1~2B는 다루지 않음), 규모 효과는 후속 과제로 남김. [요약] rank 분석은 CPT만 |
+| Applicability | 우리 1단계는 약 480만 토큰 × 3 epoch로 이 논문의 IFT 규모(약 1억 토큰)보다도 작다. 규모로는 IFT에 가까워 높은 rank의 LoRA가 Full FT에 근접할 수 있고, 목적(새 지식 주입)으로는 CPT에 가까워 Full FT가 유리할 수 있다. 어느 쪽인지는 1.5B·이 규모에서 검증되지 않았으므로 A2(Full FT)와 A3(LoRA)를 같은 데이터로 비교해 확인한다 |
+| Decision | A3의 LoRA는 모든 linear 모듈·α=2r 유지, rank는 논문 권장 쪽으로 높이는 것을 검토(r=64 → 256) |
 
 ## 9. 참고 문서 (논문 외)
 
