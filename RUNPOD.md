@@ -8,9 +8,11 @@
 | 조건 | 필요한 GPU 메모리 | 권장 GPU |
 |---|---|---|
 | A2 (1단계 Full fine-tuning) | 약 24 GB(가중치·gradient·Adam) + 활성값 → 30 GB 이상 | **48 GB급**(L40S, RTX A6000, A40) 또는 A100 80GB |
-| A3, A1, M1~M4 (LoRA) | 12 GB 안팎 | 24 GB급도 가능 |
+| A3 (1단계 LoRA r=256), A1, M1~M4 | 12 GB 안팎(A3는 batch 2 × accum 16) | 24 GB급도 가능 |
 
 - 24 GB 카드(RTX 4090 등)는 A2 Full fine-tuning에 부족하다. 노트북의 GPU 사전 점검이 30 GB 미만이면 멈춘다.
+- 48 GB Pod 하나에서 A2 → A3를 차례로 돌리거나, 시간을 줄이려면 Pod 두 개(A2용 48 GB, A3용 24 GB)를 동시에 띄운다.
+  A3는 플랫폼과 상관없이 같은 레시피(batch 2 × accum 16, effective 32)로 돈다.
 - 템플릿: CUDA 12.x가 들어간 PyTorch 템플릿. torch는 `uv sync`가 PyPI에서 설치하므로 템플릿의 torch 버전은 상관없다.
 - 디스크: Volume 50 GB 이상(`/workspace`). 1단계 모델·패키지 모델이 각각 약 3 GB, HF 캐시 약 3.5 GB.
 - 가격은 시간 단위로 과금된다. 결과가 HF에 올라간 것을 확인하면 Pod를 **Stop/Terminate**한다.
@@ -23,13 +25,15 @@ cd /workspace
 git clone -b p1-baseline-pipeline https://github.com/Hun-Bot2/K-TIDE.git
 cd K-TIDE
 pip install -q uv
+export HF_HOME=/workspace/hf_cache UV_CACHE_DIR=/workspace/uv_cache   # 캐시도 볼륨에(container disk는 작다)
 uv sync --group train
 export KTIDE_RUNS_ROOT=/workspace/ktide_runs   # Pod를 멈춰도 남는 볼륨에 저장
 echo ${WANDB_API_KEY:+WANDB set} ${HF_TOKEN:+HF set}   # 둘 다 set이어야 함
 nvidia-smi
 ```
 
-연결이 끊겨도 계속되도록 `tmux` 안에서 실행한다(`apt-get install -y tmux`가 필요할 수 있다). tmux 안에서 위 `export`를 다시 한다.
+연결이 끊겨도 계속되도록 `tmux` 안에서 실행한다(`apt-get install -y tmux`가 필요할 수 있다). tmux 안에서 위 `export`(`KTIDE_RUNS_ROOT`, `HF_HOME`, `UV_CACHE_DIR`)를 다시 한다.
+smoke 출력의 step당 시간으로 full 실행 시간을 가늠한다(1단계 약 1,780 optimizer step).
 
 ## 3. 실행
 
