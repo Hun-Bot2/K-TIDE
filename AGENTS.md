@@ -14,13 +14,14 @@
 
 ## 2. 현재 단계
 
-- 완료: P0 저장소 초기화, P1 B0 Baseline (`docs/progress/P1_baseline_B0.md`),
-  P2 강의 자료 분석(P2·P2b·P2c·P2d-0, `docs/progress/P2*.md`).
-- 진행 중: **P2e 핵심 개념 정리(CKU)** — Codex가 작성하고 Claude가 검증한다
-  (`prompts/codex_p2e_canonical_knowledge.md`, `prompts/claude_cku_review.md`).
-- 다음: 독립 평가셋 구축 → 확장 Baseline.
-- 아직 하지 않는다: 모델 학습, 외부 데이터 대량 다운로드, 합성 QA 대량 생성.
-  단계를 넘어가기 전에는 사용자의 검토와 승인을 받는다.
+- 완료(시스템 구축·검증 단계): P0~P2 강의 분석, CKU v3/v3.1, 평가셋 v1(dev 156), Gold QA 120,
+  M0~M2 LoRA, 과제 모델 A1(`docs/progress/assignment_training_data-v1.md`), Judge 채점기·오차 범위, W&B 뷰.
+- 진행 중(2026-12-07 사용자 결정): **데이터 확장 + DistilQwen2.5식 학습.**
+  1단계(지식) = 공개 ML/NLP QA를 재작성 없이 그대로 학습(`ktide.train_data.stage1_pool`, 약 20K),
+  2단계(형식) = 과제 QA로 한국어 1~2문장 형식 복원. Full fine-tuning과 LoRA를 같은 데이터로 비교한다.
+  추론 시 반복 샘플링은 교수님 노트북(단일 greedy)에서 불가하므로, 쓴다면 학습 데이터 구축 단계에서만 쓴다.
+- 공개 데이터는 라이선스가 학습·모델 공개를 허용하는 것만 쓰고(`docs/research/dataset_audit.md`), 출처를 행마다 남긴다.
+  새 데이터 원천 추가, 규모 확대(예: 100K), 대량 합성 생성은 사용자 승인 후에 한다.
 
 ### 두 개의 문서 트랙
 
