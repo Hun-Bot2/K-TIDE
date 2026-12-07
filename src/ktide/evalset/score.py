@@ -10,6 +10,10 @@ B. Reference-based judge: the judge sees the reference answer and key points and
 C. Rule-based: word/sentence limits, required English terms preserved (TPR), language mix.
 
 Every metric is broken down by split, domain, question_type and term_form.
+
+Gold QA (120 professor-style items, user-reviewed reference answers) is the split "gold_qa":
+`--split gold_qa` judges only those answers and writes eval_metrics_gold_qa.json, so the dev
+metrics (eval_metrics.json, read by tracking) are never mixed with or overwritten by Gold QA.
 The judge never sees the model name or training condition.
 
 Usage:
@@ -30,6 +34,8 @@ from ktide.metrics import answer_metrics
 from ktide.professor import REPO_ROOT, load_professor_notebook
 
 EVAL = REPO_ROOT / "data_private" / "evalset"
+GOLD_QA = REPO_ROOT / "data_private" / "selection" / "gold_qa_v1" / "gold_qa_final.jsonl"
+GOLD_SPLIT = "gold_qa"
 FACETS = ("split", "domain", "question_type", "term_form")
 # reporting names for eval splits (item ids keep their original prefixes)
 SPLIT_LABELS = {"dev": "during_development"}
@@ -71,7 +77,28 @@ def load_eval() -> dict:
         h.setdefault("question_type", None)
         h.setdefault("term_form", None)
         items[h["item_id"]] = h
+    items.update(gold_items(read_jsonl(GOLD_QA)))
     return items
+
+
+def gold_items(rows: list) -> dict:
+    """Gold QA rows in the eval-item schema; the reviewed answer is the reference.
+    Gold QA has no key-point list, so the reference judge compares with the answer itself."""
+    return {
+        r["gold_qa_id"]: {
+            "item_id": r["gold_qa_id"],
+            "question": r["question"],
+            "question_ko": r["question"],  # field name used by the split check and audits
+            "reference_answer_ko": r["answer"],
+            "key_points_ko": [],
+            "split": GOLD_SPLIT,
+            "domain": None,
+            "question_type": r.get("type"),
+            "term_form": None,
+            "part": r.get("part"),
+        }
+        for r in rows
+    }
 
 
 def batches(seq, n):
@@ -132,7 +159,7 @@ def ref_pass(rows, items, batch, model, reasoning):
         body = "\n\n".join(
             f"[item_id] {r['item_id']}\n[질문] {r['question']}\n"
             f"[정답] {items[r['item_id']]['reference_answer_ko']}\n"
-            f"[핵심 요소] {' | '.join(items[r['item_id']].get('key_points_ko', []))}\n"
+            f"[핵심 요소] {key_points(items[r['item_id']])}\n"
             f"[모델 답변] {r['answer']}"
             for r in chunk
         )
@@ -148,6 +175,11 @@ def ref_pass(rows, items, batch, model, reasoning):
             if x.get("item_id") in ids and x.get("verdict") in ("correct", "partial", "incorrect"):
                 out[x["item_id"]] = {"verdict": x["verdict"], "reason": x.get("reason", "")}
     return out
+
+
+def key_points(item: dict) -> str:
+    points = item.get("key_points_ko") or []
+    return " | ".join(points) if points else "(따로 없음: 정답 문장의 핵심 내용을 기준으로 판정)"
 
 
 def term_preserved(answer: str, required: list[str]) -> float | None:
@@ -207,6 +239,10 @@ def main(argv=None):
     if args.rules_only:
         args.skip_rubric = args.skip_ref = True
     split = split_label(args.split) if args.split else None
+    # Gold QA answers are scored only on their own (A1 answers dev + Gold QA in one run)
+    rows = [
+        r for r in rows if (items[r["item_id"]].get("split") == GOLD_SPLIT) == (split == GOLD_SPLIT)
+    ]
     judge_rows = [
         r for r in rows if split is None or split_label(items[r["item_id"]].get("split")) == split
     ]
@@ -354,9 +390,8 @@ def main(argv=None):
             for (section, key), fn in value_fns.items()
         },
     }
-    (run / "eval_metrics.json").write_text(
-        json.dumps(metrics, ensure_ascii=False, indent=1), encoding="utf-8"
-    )
+    out_name = f"eval_metrics_{GOLD_SPLIT}.json" if split == GOLD_SPLIT else "eval_metrics.json"
+    (run / out_name).write_text(json.dumps(metrics, ensure_ascii=False, indent=1), encoding="utf-8")
     summary = {
         "rubric_total": metrics.get("rubric", {}).get("total", {}).get("split"),
         "ref_accuracy": metrics.get("reference", {}).get("accuracy", {}).get("split"),
@@ -366,6 +401,9 @@ def main(argv=None):
         "source_mention_rate": metrics["rules"]["source_mention_rate"].get("all"),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=1))
+    if split == GOLD_SPLIT:
+        print(f"Gold QA metrics: {run / out_name} (not sent to W&B)")
+        return
     from ktide.tracking import record
 
     record(

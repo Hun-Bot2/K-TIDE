@@ -50,6 +50,8 @@ def import_zip(archive: Path, root: Path = REPO_ROOT) -> Path:
                 target = adapter_dest.joinpath(*parts[1:])
             elif n in TRAINING_FILES:
                 target = dest / "training" / n
+            elif parts[0] == "stage1" and parts[-1] in TRAINING_FILES:  # two-stage runs (A2, A3)
+                target = dest / "training" / "stage1" / parts[-1]
             else:
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)

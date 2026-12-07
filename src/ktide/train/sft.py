@@ -1,4 +1,10 @@
-"""LoRA SFT for Qwen2.5-1.5B-Instruct (runs on a Colab T4 or any CUDA GPU).
+"""SFT for Qwen2.5-1.5B-Instruct: LoRA (Colab T4 or any CUDA GPU) or full fine-tuning.
+
+--method full trains every weight (DistilQwen2.5 recipe: lr 1e-5, 3 epochs); the weights stay in
+FP32 and the forward/backward pass runs in FP16/BF16 autocast, so it needs a large GPU (1.5B:
+about 24 GB for weights, gradients and Adam states, plus activations; use --grad-ckpt). The full
+model is saved to <out>/model in FP16. --init-model starts from such a saved model instead of the
+base (stage 2 of the two-stage plan); the tokenizer always comes from the original base.
 
 Precision: BF16 only on GPUs with native support (compute capability >= 8.0); FP16 otherwise
 (T4). `torch.cuda.is_bf16_supported()` also reports emulated BF16 on a T4, so it is not used.
@@ -42,6 +48,21 @@ PLACEMENT = {
 }
 
 
+# end-of-training scalars the HF W&B callback writes to the summary only (never to history)
+HF_END_KEYS = {
+    "train_runtime": "train/runtime_s",
+    "train_samples_per_second": "train/samples_per_second",
+    "train_steps_per_second": "train/steps_per_second",
+    "train_loss": "train/mean_loss",
+    "total_flos": "train/total_flos",
+}
+
+
+def end_of_training(summary) -> dict:
+    """HF summary-only scalars renamed into the train/ section, ready to log as one point."""
+    return {new: summary[old] for old, new in HF_END_KEYS.items() if summary.get(old) is not None}
+
+
 def parse(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--qa", type=Path, nargs="+", required=True)
@@ -51,6 +72,13 @@ def parse(argv=None):
     out.add_argument("--out", type=Path, help="fixed output folder")
     out.add_argument("--out-root", type=Path, help="output folder = <out-root>/<run id>")
     ap.add_argument("--base", default=BASE)
+    ap.add_argument("--method", choices=["lora", "full"], default="lora")
+    ap.add_argument(
+        "--init-model", type=Path, default=None, help="start from a saved full model (stage 2)"
+    )
+    ap.add_argument("--stage", default="", help="label for names, e.g. 'stage 1'")
+    ap.add_argument("--grad-ckpt", action="store_true", help="gradient checkpointing")
+    ap.add_argument("--group-by-length", action="store_true", help="batch similar lengths")
     ap.add_argument("--revision", default=None)
     ap.add_argument("--epochs", type=float, default=3)
     ap.add_argument("--lr", type=float, default=1e-4)
@@ -126,6 +154,12 @@ class NumericsMonitor:
         return _Monitor()
 
 
+def run_name(args) -> str:
+    method = "full FT" if getattr(args, "method", "lora") == "full" else "LoRA"
+    stage = f" {args.stage}" if getattr(args, "stage", "") else ""
+    return f"{args.condition} · {method}{stage} training ({args.data_label or 'data'})"
+
+
 def new_run_id() -> str:
     """8 lowercase letters/digits, the W&B run-id format."""
     import secrets
@@ -181,7 +215,7 @@ def start_wandb(args, identity: dict, config: dict):
     kwargs = dict(
         project=os.environ["WANDB_PROJECT"],
         entity=os.environ.get("WANDB_ENTITY"),
-        name=f"{args.condition} · LoRA training ({args.data_label or 'data'})",
+        name=run_name(args),
         job_type="training",
         group=place["group"],
         tags=place["tags"],
@@ -233,7 +267,13 @@ def main(argv=None):
     )
 
     recipe = {
-        "lora": {
+        "method": args.method,
+        "init_model": str(args.init_model) if args.init_model else None,
+        "stage": args.stage,
+        "grad_ckpt": args.grad_ckpt,
+        "lora": None
+        if args.method == "full"
+        else {
             "r": args.r,
             "alpha": args.alpha,
             "dropout": args.dropout,
@@ -287,23 +327,35 @@ def main(argv=None):
     out = args.out or args.out_root / (run_id or time.strftime("%Y%m%d-%H%M%S"))
     out.mkdir(parents=True, exist_ok=False)  # never reuse an output folder
 
+    half = torch.bfloat16 if precision == "bf16" else torch.float16
+    source = (
+        {"pretrained_model_name_or_path": str(args.init_model)}
+        if args.init_model
+        else {"pretrained_model_name_or_path": args.base, "revision": revision}
+    )
     model = AutoModelForCausalLM.from_pretrained(
-        args.base,
-        revision=revision,
-        dtype=torch.bfloat16 if precision == "bf16" else torch.float16,
+        **source,
+        # full FT keeps FP32 master weights (AMP); LoRA freezes half-precision base weights
+        dtype=torch.float32 if args.method == "full" else half,
         attn_implementation="sdpa",
         device_map={"": 0},
     )
     model.config.use_cache = False
-    lora = LoraConfig(
-        r=args.r,
-        lora_alpha=args.alpha,
-        lora_dropout=args.dropout,
-        target_modules=TARGETS[args.targets],
-        task_type="CAUSAL_LM",
-    )
-    model = get_peft_model(model, lora, autocast_adapter_dtype=True)
-    trainable, total = model.get_nb_trainable_parameters()
+    if args.method == "lora":
+        lora = LoraConfig(
+            r=args.r,
+            lora_alpha=args.alpha,
+            lora_dropout=args.dropout,
+            target_modules=TARGETS[args.targets],
+            task_type="CAUSAL_LM",
+        )
+        if args.grad_ckpt:
+            model.enable_input_require_grads()
+        model = get_peft_model(model, lora, autocast_adapter_dtype=True)
+        trainable, total = model.get_nb_trainable_parameters()
+    else:
+        total = sum(p.numel() for p in model.parameters())
+        trainable = sum(p.numel() for p in model.parameters() if p.requires_grad)
 
     class DS(torch.utils.data.Dataset):
         def __init__(self, data):
@@ -317,7 +369,9 @@ def main(argv=None):
 
     targs = TrainingArguments(
         output_dir=str(out / "trainer"),
-        run_name=f"{args.condition} · LoRA training ({args.data_label or 'data'})",
+        run_name=run_name(args),
+        gradient_checkpointing=args.grad_ckpt,
+        group_by_length=args.group_by_length,
         num_train_epochs=args.epochs,
         max_steps=args.max_steps,
         per_device_train_batch_size=args.batch,
@@ -359,6 +413,10 @@ def main(argv=None):
         "dataset_version": dataset_version,
         "n_train": len(train),
         "n_val": len(val),
+        "method": args.method,
+        "init_model": recipe["init_model"],
+        "stage": args.stage,
+        "grad_ckpt": args.grad_ckpt,
         "lora": recipe["lora"],
         "optim": recipe["optim"],
         "max_len": args.max_len,
@@ -401,19 +459,26 @@ def main(argv=None):
             run.finish(exit_code=1)
         raise
     seconds = time.time() - t0
-    model.save_pretrained(out / "adapter")
+    if args.method == "full":
+        model.to(torch.float16).save_pretrained(out / "model", safe_serialization=True)
+    else:
+        model.save_pretrained(out / "adapter")
     write("finished", seconds)
     if run:
         numerics = monitor.report()
-        run.summary.update(
-            {k: v for k, v in numerics.items() if v is not None}
-            | {
-                "train/train_seconds": round(seconds, 1),
-                "train/n_train": len(train),
-                "train/n_val": len(val),
-                "train/trainable_params": trainable,
-            }
-        )
+        end = {k: v for k, v in numerics.items() if v is not None} | {
+            "train/train_seconds": round(seconds, 1),
+            "train/n_train": len(train),
+            "train/n_val": len(val),
+            "train/trainable_params": trainable,
+        }
+        end |= end_of_training(run.summary)
+        # one history row at the last step: a summary-only key draws an empty line panel
+        # ("no data for train/global_step") on the run page; a logged point does not
+        run.log(end | {"train/global_step": trainer.state.global_step})
+        for key in HF_END_KEYS:
+            if key in run.summary.keys():  # Summary has no __contains__
+                del run.summary[key]
         run.finish()
     if config["numerics"]["train/nonfinite_steps"]:
         print(f"[ktide] WARNING non-finite loss/grad values: {config['numerics']}")
