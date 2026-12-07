@@ -96,3 +96,7 @@
 
 - 수정 사유 중 하나는 용어 정책이었다: 혼동 행렬 용어(False Negative, True Negative)는 한국어 번역 대신 영어 원어를 쓴다.
   이 정책은 CKU와 학습 데이터 생성에도 적용한다.
+
+### 2026-12-06: 동결 시 수정 후보
+
+- 용어 교정 2문항("언어 변종" → language variety, 사용자 결정). 지금 고치면 이미 채점한 M0~M2와 비교가 깨지므로 동결 때 반영한다. 목록: `data_private/evalset/pending_fixes_v1.json`.

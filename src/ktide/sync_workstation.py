@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import zipfile
@@ -54,7 +55,11 @@ def rsync(config: dict, outputs: Path) -> None:
     outputs.mkdir(parents=True, exist_ok=True)
     source = f"{config['host']}:{config['remote_dir'].rstrip('/')}/"
     print(f"rsync {source} -> {outputs}/  (enter the workstation password if asked)")
-    subprocess.run(["rsync", "-av", "--partial", "-e", "ssh", source, f"{outputs}/"], check=True)
+    # only the result zip at the top of each run folder (not the merged model, ~6 GB per run)
+    filters = ["--include=/*/", "--include=/*/*.zip", "--exclude=*", "--prune-empty-dirs"]
+    subprocess.run(
+        ["rsync", "-av", "--partial", *filters, "-e", "ssh", source, f"{outputs}/"], check=True
+    )
 
 
 def register(path: Path) -> Path:
@@ -64,9 +69,12 @@ def register(path: Path) -> Path:
 
     dest = import_zip(path)
     record(lambda r: r.source_id == dest.name, reason="workstation import")
+    # fresh W&B service for the child: the one this process opened is already torn down
+    env = {k: v for k, v in os.environ.items() if k != "WANDB_SERVICE"}
     subprocess.run(
         [sys.executable, "-m", "ktide.evalset.score", str(dest), "--repeats", "1", "--rules-only"],
         check=True,
+        env=env,
     )
     return dest
 

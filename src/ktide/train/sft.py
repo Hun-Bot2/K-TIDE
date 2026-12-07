@@ -277,9 +277,11 @@ def main(argv=None):
             "output_datasets": [],
         }
         phase = PLACEMENT[args.track]["phase"]
-        run, wandb_mode = start_wandb(
-            args, identity, {"params": recipe, "track": args.track, "study_phase": phase}
-        )
+        from ktide.palette import data_label, model_label
+
+        model = model_label(args.condition, data_label(args.data_label or ""), phase)
+        extra = {"params": recipe, "track": args.track, "study_phase": phase}
+        run, wandb_mode = start_wandb(args, identity, extra | ({"model": model} if model else {}))
         run_id = run.id
         run.config.update({"experiment_id": f"{args.condition}/{run_id}"})
     out = args.out or args.out_root / (run_id or time.strftime("%Y%m%d-%H%M%S"))

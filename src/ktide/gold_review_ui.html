@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold 라벨링</title>
+<style>
+  :root { --bg:#fcfcfb; --ink:#1b1b1a; --ink2:#5b5a56; --line:#e4e3df; --accent:#1f77b4; --ok:#2ca02c; --card:#ffffff; --hl:#eaf2fa; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --ink:#ecebe7; --ink2:#a9a8a3; --line:#33332f; --card:#1f1f1d; --hl:#1d2a36; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Apple SD Gothic Neo", "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; z-index:3; }
+  header b { font-size:16px; }
+  .progress, .guide { color:var(--ink2); font-size:13px; }
+  .saved { color:var(--ok); font-size:13px; }
+  main { display:grid; grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr); gap:16px; padding:16px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } .side { position:static; max-height:none; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .label { color:var(--ink2); font-size:13px; margin:14px 0 4px; }
+  .label:first-child { margin-top:0; }
+  .text { white-space:pre-wrap; word-break:break-word; max-height:260px; overflow:auto; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  .row button { border:1px solid var(--line); background:transparent; color:var(--ink); padding:6px 10px; border-radius:8px; cursor:pointer; font:inherit; }
+  .row button.on { border-color:var(--accent); background:var(--accent); color:#fff; }
+  textarea, input[type=search], select { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:inherit; }
+  .chosen { min-height:28px; }
+  .chosen span { display:inline-block; border:1px solid var(--accent); border-radius:12px; padding:2px 8px; margin:4px 4px 0 0; font-size:13px; }
+  nav { display:flex; justify-content:space-between; margin-top:16px; gap:8px; }
+  nav button { padding:8px 14px; border-radius:8px; border:1px solid var(--line); background:transparent; color:var(--ink); cursor:pointer; font:inherit; }
+  nav button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  /* right column: CKU checklist */
+  .side { position:sticky; top:64px; align-self:start; max-height:calc(100vh - 80px); display:flex; flex-direction:column; }
+  .side .tools { display:grid; grid-template-columns: 1fr auto; gap:8px; margin-bottom:8px; }
+  .side .meta { color:var(--ink2); font-size:13px; display:flex; justify-content:space-between; margin-bottom:6px; }
+  .list { overflow:auto; border:1px solid var(--line); border-radius:8px; flex:1; }
+  .list label { display:flex; gap:8px; align-items:flex-start; padding:6px 10px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .list label:last-child { border-bottom:none; }
+  .list label.sel { background:var(--hl); }
+  .list input { margin-top:4px; }
+  .list .en { font-weight:600; }
+  .list .sub { color:var(--ink2); font-size:12px; }
+  .linkbtn { border:none; background:none; color:var(--accent); cursor:pointer; font:inherit; font-size:13px; padding:0; }
+</style>
+</head>
+<body>
+<header><b>Gold Relevance 라벨링</b><span class="progress" id="progress"></span><span class="saved" id="saved"></span>
+  <span class="guide">지침: docs/research/gold_labeling_guide.md · 데이터셋·점수는 표시하지 않습니다</span></header>
+<main>
+  <section>
+    <div class="card">
+      <div class="label">질문</div><div class="text" id="q"></div>
+      <div class="label">답</div><div class="text" id="a"></div>
+
+      <div class="label">relevant — 질문이 CKU 개념 자체를 묻는가</div>
+      <div class="row" data-field="relevant"></div>
+      <div class="label">선택한 cku_ids (오른쪽 목록에서 체크)</div>
+      <div class="chosen" id="chosen"></div>
+      <div class="label">question_type</div><div class="row" data-field="question_type"></div>
+      <div class="label">answer_correct — 원문 답이 CKU와 맞는가</div><div class="row" data-field="answer_correct"></div>
+      <div class="label">usable — 1~2문장 한국어 답으로 옮길 수 있는가</div><div class="row" data-field="usable"></div>
+      <div class="label">note</div><textarea id="note" rows="2"></textarea>
+    </div>
+    <nav><button id="prev">← 이전</button><button id="next-empty">다음 미완료</button><button class="primary" id="next">저장 후 다음 →</button></nav>
+  </section>
+
+  <aside class="side card">
+    <div class="tools">
+      <input type="search" id="filter" placeholder="검색: 영어명, 한국어명, ID">
+      <select id="sort" title="정렬">
+        <option value="en">영어명순</option>
+        <option value="ko">한국어명순</option>
+        <option value="id">ID순</option>
+      </select>
+    </div>
+    <div class="meta"><span id="count"></span><button class="linkbtn" id="clear">선택 해제</button></div>
+    <div class="list" id="list"></div>
+  </aside>
+</main>
+<script>
+const OPTIONS = {
+  relevant: ["yes","no","unsure"],
+  question_type: ["definition","mechanism","purpose","limitation","comparison","misconception","result","calculation","other"],
+  answer_correct: ["correct","partial","wrong","cannot_judge"],
+  usable: ["yes","no"],
+};
+let items = [], concepts = [], labels = {}, idx = 0, cur = {};
+const $ = (id) => document.getElementById(id);
+const byId = (id) => concepts.find(c => c.id === id);
+function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch])); }
+
+function render() {
+  const it = items[idx]; if (!it) return;
+  cur = Object.assign({cku_ids: []}, JSON.parse(JSON.stringify(labels[it.gold_id] || {})));
+  $("q").textContent = it.question; $("a").textContent = it.answer; $("note").value = cur.note || "";
+  document.querySelectorAll(".row[data-field]").forEach(row => {
+    const f = row.dataset.field; row.innerHTML = "";
+    OPTIONS[f].forEach(v => { const b = document.createElement("button"); b.textContent = v;
+      if (cur[f] === v) b.classList.add("on");
+      b.onclick = () => { cur[f] = v; refreshButtons(); }; row.appendChild(b); });
+  });
+  $("filter").value = ""; renderChosen(); renderList(); progress();
+}
+function refreshButtons() { document.querySelectorAll(".row[data-field]").forEach(row => {
+  [...row.children].forEach(b => b.classList.toggle("on", cur[row.dataset.field] === b.textContent)); }); }
+function renderChosen() {
+  $("chosen").innerHTML = (cur.cku_ids || []).map(id => { const c = byId(id);
+    return `<span>${esc(c ? c.en : id)}${c && c.ko ? " · " + esc(c.ko) : ""}</span>`; }).join("") || '<span style="border:none;color:var(--ink2)">없음</span>';
+  $("count").textContent = `선택 ${cur.cku_ids.length} · 전체 ${concepts.length}`;
+}
+function renderList() {
+  const q = $("filter").value.trim().toLowerCase(); const key = $("sort").value;
+  const sel = new Set(cur.cku_ids || []);
+  let rows = concepts.filter(c => !q || c.id.toLowerCase().includes(q) || c.en.toLowerCase().includes(q) || (c.ko || "").includes($("filter").value.trim()));
+  rows.sort((a, b) => (sel.has(b.id) - sel.has(a.id)) || String(a[key] || a.id).localeCompare(String(b[key] || b.id), key === "ko" ? "ko" : "en"));
+  $("list").innerHTML = rows.map(c => `<label class="${sel.has(c.id) ? "sel" : ""}"><input type="checkbox" data-id="${esc(c.id)}" ${sel.has(c.id) ? "checked" : ""}>
+    <span><span class="en">${esc(c.en)}</span>${c.ko ? " · " + esc(c.ko) : ""}<br><span class="sub">${esc(c.id)}</span></span></label>`).join("");
+}
+$("list").addEventListener("change", e => {
+  const id = e.target.dataset.id; if (!id) return;
+  cur.cku_ids = e.target.checked ? [...new Set([...(cur.cku_ids || []), id])] : (cur.cku_ids || []).filter(x => x !== id);
+  if (e.target.checked && !cur.relevant) { cur.relevant = "yes"; refreshButtons(); }
+  renderChosen(); e.target.closest("label").classList.toggle("sel", e.target.checked);
+});
+$("filter").addEventListener("input", renderList);
+$("sort").addEventListener("change", renderList);
+$("clear").onclick = () => { cur.cku_ids = []; renderChosen(); renderList(); };
+function progress() { const done = items.filter(i => labels[i.gold_id] && labels[i.gold_id].relevant).length;
+  $("progress").textContent = `${idx+1} / ${items.length} · 완료 ${done}`; }
+async function save() {
+  const it = items[idx]; cur.note = $("note").value;
+  const r = await fetch("/api/label", {method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify(Object.assign({gold_id: it.gold_id}, cur))});
+  if (r.ok) { labels[it.gold_id] = JSON.parse(JSON.stringify(cur)); $("saved").textContent = "저장됨"; setTimeout(()=>$("saved").textContent="",1200); return true; }
+  $("saved").textContent = "저장 실패: " + (await r.text()); return false;
+}
+$("next").onclick = async () => { if (await save() && idx < items.length-1) { idx++; render(); window.scrollTo(0,0); } };
+$("prev").onclick = () => { if (idx > 0) { idx--; render(); } };
+$("next-empty").onclick = () => { const j = items.findIndex(i => !(labels[i.gold_id] && labels[i.gold_id].relevant)); if (j >= 0) { idx = j; render(); } };
+fetch("/api/items").then(r => r.json()).then(d => { items = d.items; concepts = d.concepts; labels = d.labels || {};
+  const j = items.findIndex(i => !(labels[i.gold_id] && labels[i.gold_id].relevant)); idx = j >= 0 ? j : 0; render(); });
+</script>
+</body>
+</html>

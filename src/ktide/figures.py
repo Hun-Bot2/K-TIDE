@@ -19,11 +19,12 @@ import argparse
 import json
 from pathlib import Path
 
+from ktide.palette import color as model_color
+from ktide.palette import data_label, model_label
 from ktide.professor import REPO_ROOT
 
 SPLIT = "during_development"
-# fixed categorical order (validated: scripts/validate_palette.js, light surface)
-COLORS = {"M0": "#2a78d6", "M1": "#eb6834", "M2": "#1baf7a", "M3": "#eda100", "M4": "#e87ba4"}
+# model colors: Tableau 20 pairs per condition (ktide.palette), same as the W&B views
 SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 RATES = [
     ("Reference accuracy", "reference", "accuracy"),
@@ -59,9 +60,9 @@ def runs(root: Path) -> list[dict]:
         from ktide.tracking import study_phase
 
         phase = study_phase(condition, cfg or None)
-        label = (
-            condition if not cfg else f"{condition} {phase} ({cfg.get('precision', '?').upper()})"
-        )
+        label = model_label(condition, data_label(path.parent.name), phase) or condition
+        if cfg and phase != "pilot":
+            label += f" ({cfg.get('precision', '?').upper()})"
         out.append(
             {
                 "condition": condition,
@@ -94,33 +95,35 @@ def style(ax, title: str):
 
 
 def dot_rows(ax, rows: list[str], series: list[tuple[str, str, list]], xlim, fmt):
-    """One row per metric, one dot per run, a thin connector between the runs of a row."""
+    """One row per metric, one labeled bar per model inside it (same model order in every row)."""
     import numpy as np
 
-    y = np.arange(len(rows))[::-1]
-    for i in range(len(rows)):
-        vals = [s[2][i] for s in series if s[2][i] is not None]
-        if len(vals) > 1:
-            ax.plot([min(vals), max(vals)], [y[i]] * 2, color=GRID, linewidth=2, zorder=1)
+    y = np.arange(len(rows))[::-1].astype(float)
+    k_total = max(len(series), 1)
+    height = 0.8 / k_total
     for k, (label, color, vals) in enumerate(series):
-        xs = [v for v in vals if v is not None]
-        ys = [y[i] for i, v in enumerate(vals) if v is not None]
-        ax.scatter(xs, ys, s=64, color=color, edgecolor=SURFACE, linewidth=2, zorder=3, label=label)
-        offset = 7 if k % 2 else -7
-        for xv, yv in zip(xs, ys, strict=True):
-            ax.annotate(
-                fmt(xv),
-                (xv, yv),
-                xytext=(0, offset),
-                textcoords="offset points",
-                ha="center",
-                va="center",
-                fontsize=8,
-                color=INK2,
+        offset = 0.4 - height * (k + 0.5)
+        for i, v in enumerate(vals):
+            if v is None:
+                continue
+            ax.barh(
+                y[i] + offset,
+                v - xlim[0],
+                left=xlim[0],
+                height=height,
+                color=color,
+                edgecolor=SURFACE,
+                linewidth=1.5,
+                label=label if i == next(j for j, x in enumerate(vals) if x is not None) else None,
             )
+            ax.text(v, y[i] + offset, " " + fmt(v), va="center", fontsize=7, color=INK2)
     ax.set_yticks(y, rows)
-    ax.set_xlim(*xlim)
-    ax.set_ylim(-0.7, len(rows) - 0.3)
+    ax.set_xlim(xlim[0], xlim[1] + (xlim[1] - xlim[0]) * 0.06)
+    ax.set_ylim(-0.6, len(rows) - 0.4)
+
+
+def tall(rows: int, models: int) -> float:
+    return 1.2 + rows * (0.25 + 0.2 * models)
 
 
 def save(fig, path: Path):
@@ -139,12 +142,12 @@ def draw(root: Path, out: Path) -> list[Path]:
     data = runs(root)
     if not data:
         raise SystemExit("no runs with eval_metrics.json")
-    color = {d["label"]: COLORS.get(d["condition"], INK2) for d in data}
+    color = {d["label"]: model_color(d["label"]) for d in data}
     written = []
     n_dev = max((value(d["metrics"], "rules", "word_limit") or (0, 0))[1] for d in data)
 
     # 1. rates
-    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    fig, ax = plt.subplots(figsize=(7.2, tall(len(RATES), len(data))))
     series = [
         (
             d["label"],
@@ -153,15 +156,15 @@ def draw(root: Path, out: Path) -> list[Path]:
         )
         for d in data
     ]
-    dot_rows(ax, [t for t, _, _ in RATES], series, (-0.03, 1.08), lambda v: f"{v:.2f}")
+    dot_rows(ax, [t for t, _, _ in RATES], series, (0, 1), lambda v: f"{v:.2f}")
     style(ax, f"Quality and format ({SPLIT}, n={n_dev}, 1 judge pass)")
-    ax.legend(frameon=False, fontsize=9, loc="lower right", labelcolor=INK2)
+    ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1, 1), labelcolor=INK2)
     save(fig, out / "1_rates.png")
     written.append(out / "1_rates.png")
     plt.close(fig)
 
     # 2. rubric
-    fig, ax = plt.subplots(figsize=(7.2, 2.8))
+    fig, ax = plt.subplots(figsize=(7.2, tall(len(RUBRIC), len(data))))
     series = [
         (
             d["label"],
@@ -170,9 +173,9 @@ def draw(root: Path, out: Path) -> list[Path]:
         )
         for d in data
     ]
-    dot_rows(ax, [t for t, _ in RUBRIC], series, (1, 5.2), lambda v: f"{v:.2f}")
+    dot_rows(ax, [t for t, _ in RUBRIC], series, (1, 5), lambda v: f"{v:.2f}")
     style(ax, f"Professor rubric 1-5 ({SPLIT}, n={n_dev}, 1 judge pass)")
-    ax.legend(frameon=False, fontsize=9, loc="lower left", labelcolor=INK2)
+    ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1, 1), labelcolor=INK2)
     save(fig, out / "2_rubric.png")
     written.append(out / "2_rubric.png")
     plt.close(fig)
@@ -186,7 +189,9 @@ def draw(root: Path, out: Path) -> list[Path]:
             if k not in ("None", "null")
         }
     )
-    fig, axes = plt.subplots(1, 2, figsize=(11, 4.4), gridspec_kw={"width_ratios": [1, 1.4]})
+    fig, axes = plt.subplots(
+        1, 2, figsize=(11, tall(len(domains), len(data))), gridspec_kw={"width_ratios": [1, 1.4]}
+    )
     series = [
         (
             d["label"],
@@ -198,7 +203,7 @@ def draw(root: Path, out: Path) -> list[Path]:
         )
         for d in data
     ]
-    dot_rows(axes[0], [t for t, _ in TERM_FORMS], series, (-0.03, 1.08), lambda v: f"{v:.2f}")
+    dot_rows(axes[0], [t for t, _ in TERM_FORMS], series, (0, 1), lambda v: f"{v:.2f}")
     style(axes[0], "English term preservation by question term form")
     series = [
         (
@@ -212,11 +217,13 @@ def draw(root: Path, out: Path) -> list[Path]:
         axes[1],
         [k.split("_", 1)[1].replace("_", " ") for k in domains],
         series,
-        (-0.03, 1.08),
+        (0, 1),
         lambda v: f"{v:.2f}",
     )
     style(axes[1], "30-word limit by domain")
-    axes[1].legend(frameon=False, fontsize=9, loc="lower left", labelcolor=INK2)
+    axes[1].legend(
+        frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1, 1), labelcolor=INK2
+    )
     fig.suptitle(
         "All generated answers per run (all splits)", x=0.01, ha="left", fontsize=9, color=INK2
     )
@@ -243,9 +250,9 @@ def draw(root: Path, out: Path) -> list[Path]:
         if rows:
             fig, ax = plt.subplots(figsize=(7.2, 0.9 + 0.55 * len(rows)))
             parts = [
-                ("Better than M0", "#2a78d6"),
-                ("Same", "#c3c2b7"),
-                ("Worse than M0", "#eb6834"),
+                ("Better than M0", "#2ca02c"),
+                ("Same", "#c7c7c7"),
+                ("Worse than M0", "#9467bd"),
             ]
             for i, row in enumerate(rows):
                 left = 0

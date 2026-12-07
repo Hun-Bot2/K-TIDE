@@ -25,3 +25,28 @@ W&B Public API로 `hun-bot/ktide`를 조회했다. 평가 Run 3개(B0 두 개, M
 - 적용 전 조회 모드에서 대상 Project와 고정 Workspace·Report ID, 예상 섹션과 패널, 사용 가능한 Summary 키를 확인한다. 기존 객체를 URL로 불러와 관리 섹션과 필터를 교체한 뒤 저장한다. 적용 전 레이아웃은 비공개로 보관하며, 최초 생성이 필요한 관리 객체는 생성 후 반환된 ID를 고정해 이후 실행에서 재사용한다. 재적용 후 ID·패널 수·필터를 다시 읽고 Run ID 집합이 동일한지 확인한다. 기존 Report의 Run Set 필터도 다시 읽어 비교한다. [Reports 인터페이스](https://github.com/wandb/wandb-workspaces/blob/main/wandb_workspaces/reports/v2/interface.py)
 
 이번 검토는 원격 조회와 설계 문서 작성까지 수행했다. Workspace 적용과 기존 Plot 제거는 설계 검토 이후 단계다.
+
+## 데이터 선별·규모 실험 시각화 계획 (2026-11-26 추가, 미구현)
+
+선별 데이터 run의 패널(깔때기, Gold 혼동 행렬, PR 곡선, 개념 커버리지 heatmap, 개념 × 유형 행렬)과 metric key는 `selection_validation.md` §5에 있다. 아래는 학습·평가 run 쪽 패널이다.
+
+`experiment_plan.md`의 실험군을 위한 패널 설계다. **측정 전에는 패널만 만들고 값을 채우지 않는다.**
+run config에 새 키를 둔다: `data.selection`(none/random/targeted), `data.public_rows`, `data.domain_rows`,
+`data.answer_tokens`, `data.concepts_covered`, `data.diversity`(진단용), `train.mode`(domain/public/mixed/sequential),
+`train.epochs`, `train.token_budget`, `train.updates`, `cost.gpu_hours`, `cost.judge_calls`.
+평가 run은 기존 키(`reference/score/during_development/mean` 등)를 쓰고, 문항 유형별 키를 추가한다:
+`during_development/by_question_type/reference/score/<type>`(paraphrase 계열은 평가셋 `variant_group` 기준).
+
+| 패널 | X축 | Y축 | Group | Metric key | 집계 | 검증하는 가설 |
+|---|---|---|---|---|---|---|
+| Dataset Size vs Accuracy | `data.public_rows`(+도메인 280) | `reference/score/during_development/mean`, `rubric/accuracy/...` | `data.selection` | 위 키 | run별 값, CI는 `uncertainty/*/ci95_*` 오차 막대 | H3 규모 증가 → 정확도 포화 |
+| Dataset Size vs Robustness | `data.public_rows` | paraphrase 문항 정확도, 하위 10% 문항 평균 | `data.selection` | `during_development/by_question_type/...`, `robust/worst10` | run별 | H4 다양성·규모 → 최악의 경우 개선 |
+| Dataset Size vs Training Cost | `data.public_rows` | `cost.gpu_hours`, `train.updates` | `train.mode` | config | run별 | 비용 증가율 |
+| Random vs Targeted | `data.public_rows` | 정확도 | `data.selection` | 정확도 키 | 같은 크기끼리 paired 차이 + CI | H2 선별 > 무작위 |
+| Concept Coverage vs Accuracy | `data.concepts_covered` | 정확도 | `data.selection` | 정확도 키 | run별 | 커버리지가 정확도를 설명하는가 |
+| Mixed vs Sequential | `train.mode` | 정확도, constraints, 용어 보존 | 최적 규모 고정 | 각 키 | 막대 + CI | 결합 방식의 효과 |
+| Training Steps vs Validation | `train/global_step`(또는 토큰 누적) | `eval/loss`, epoch별 dev 규칙 지표 | `model` | `eval/loss` | 선 | 과적합 시점 |
+| Accuracy–Cost Pareto | `cost.gpu_hours` | 정확도 | `data.selection` | 키 조합 | 점 + Pareto 경계(스크립트로 계산해 표로 기록) | 비용 대비 최선 |
+| Equal-epoch vs Equal-token | `data.public_rows` | 정확도 | `train.budget_rule`(epoch/token) | 정확도 키 | 선 두 개 | H5 규모 효과 vs 학습량 효과 |
+
+조건별 색은 지금처럼 `config.model` 그룹(Tableau 20)을 쓰고, 선별 실험 run은 `study_phase=selection` 뷰를 따로 둔다(통제 M1~M4와 섞지 않음).

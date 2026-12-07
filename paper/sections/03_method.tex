@@ -112,12 +112,26 @@ We read this gap as evidence that single-model self-assessment is unreliable for
 \subsection{QA generation for the four data conditions}
 \label{sec:method-qa}
 
-\pending{Describe teacher QA generation for the $2\times2$ design.
-Knowledge source: lecture-only QA grounded only on lecture evidence vs.\ enriched QA grounded on CKUs.
-Terminology policy: translated answers vs.\ answers that preserve designated English terms.
-To isolate the terminology factor, the two policies use the \emph{same} question--answer pairs and differ only in how terms are written.
-Also describe question types (definition, mechanism, purpose, comparison, limitation, misconception, application), question surface forms (Korean term, English term, acronym), answer constraints, and quality control (verification, exact and semantic deduplication, length checks, split by concept to prevent leakage).
-Report matched counts per condition.}
+All four training sets share one set of questions, so the conditions differ only in the answers.
+
+\paragraph{Lecture-only questions and answers (M1, M2).}
+A teacher model (\texttt{gpt-6.2-sol}, high reasoning, through the Codex CLI) read the lecture evidence of each concept (the text layer and the visual transcriptions of the slides) and wrote up to eight question--answer pairs per concept, only where the lecture supports the content.
+It was not allowed to use the CKUs, the textbook, outside sources or its own knowledge, and concepts held out as unseen were excluded.
+Questions mix types (definition, purpose, mechanism, comparison, limitation, result, judgment, calculation) and surface forms of the term (Korean term, English term, acronym, mixed).
+Each answer is one or two Korean sentences of at most 30 words, and every pair cites at least one lecture page.
+The result has 294 pairs over 167 concepts; 7 eligible concepts had too little lecture evidence for any pair.
+The teacher wrote two versions of each answer that differ only in term spelling: a translated version with designated terms in Korean following one fixed translation table, and a preserved version that keeps designated English terms.
+
+\paragraph{CKU-grounded answers (M3, M4).}
+For the enriched conditions we kept the same 294 questions and replaced only the knowledge source of the answers.
+The same teacher model answered each question from the concept's CKU (definition, mechanism, purpose, limitations, misconceptions, contrasts and formula) under the same style and length rules, writing the preserved version.
+The translated version was derived mechanically from it with the translation table of the lecture-only data, so M3 and M4 differ only in term spelling.
+Concept coverage, question types, question forms, domains and the number of examples are therefore identical across M1--M4.
+The CKU-grounded answers are on average 1.4 words longer (15.6 and 15.1 words versus 14.2 and 13.7), and none is identical to its lecture-only counterpart.
+
+\paragraph{Quality control.}
+An automatic check verifies length and sentence limits, that preserved answers keep the concept's designated term and use only terms in the translation table, Korean particle agreement after English terms, that the two versions differ only in term spelling, near-duplicate questions (character trigram similarity $\geq 0.8$), and that no training question is close to an evaluation item (maximum similarity 0.529).
+For the CKU-grounded answers, violations were sent back to the teacher for a rewrite; both final sets pass every check.
 
 \subsection{Fine-tuning}
 \label{sec:method-training}

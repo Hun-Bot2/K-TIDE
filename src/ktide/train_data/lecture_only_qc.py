@@ -132,11 +132,11 @@ def _primary_term_present(concept: dict, terms: set[str]) -> bool:
     return any(term.strip().casefold() in terms for term in accepted)
 
 
-def _valid_generator(value) -> bool:
+def _valid_generator(value, prompt: str = PROMPT) -> bool:
     return (
         isinstance(value, dict)
         and value.get("tool") == "codex"
-        and value.get("prompt") == PROMPT
+        and value.get("prompt") == prompt
         and all(
             isinstance(value.get(key), str) and value[key].strip() for key in ("model", "reasoning")
         )
@@ -148,10 +148,14 @@ def validate(
     *,
     concepts: dict,
     unseen: set[str],
-    evidence: set[tuple[str, int, str]],
+    evidence: set[tuple[str, int, str]] | None,
     translations: dict[str, str],
     particle_rules: dict,
+    id_prefix: str = "m1",
+    basis: str = "lecture",
+    prompt: str = PROMPT,
 ) -> dict:
+    """evidence=None: rows cite CKUs ({"cku": concept_id, ...}) instead of lecture pages."""
     if not translations or not all(
         LATIN.search(term) and HANGUL.search(ko) and not LATIN.search(ko)
         for term, ko in translations.items()
@@ -185,10 +189,10 @@ def validate(
             fail("invalid_required_fields", row=index)
             continue
         qa_id = row["qa_id"]
-        if not re.fullmatch(r"m1-\d{5}", qa_id) or qa_id in seen_ids:
+        if not re.fullmatch(rf"{id_prefix}-\d{{5}}", qa_id) or qa_id in seen_ids:
             fail("invalid_or_duplicate_qa_id", qa_id=qa_id)
         seen_ids.add(qa_id)
-        if row["basis"] != "lecture" or not _valid_generator(row["generator"]):
+        if row["basis"] != basis or not _valid_generator(row["generator"], prompt):
             fail("invalid_provenance", qa_id=qa_id)
 
         concept_id = row["concept_id"]
@@ -214,7 +218,7 @@ def validate(
         if not isinstance(sources, list) or not sources:
             fail("missing_evidence", qa_id=qa_id)
             sources = []
-        for source in sources:
+        for source in sources if evidence is not None else []:
             if (
                 not isinstance(source, dict)
                 or not isinstance(source.get("file"), str)
@@ -229,6 +233,10 @@ def validate(
                 fail("forbidden_page", qa_id=qa_id)
             elif (*key, source["source"]) not in evidence:
                 fail("unsupported_page_or_method", qa_id=qa_id)
+        if evidence is None and not all(
+            isinstance(source, dict) and source.get("cku") == concept_id for source in sources
+        ):
+            fail("invalid_cku_evidence", qa_id=qa_id)
 
         translated, preserved = (row[field] for field in ANSWER_FIELDS)
         for field in ANSWER_FIELDS:

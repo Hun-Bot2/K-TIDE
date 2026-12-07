@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gold QA 검토</title>
+<style>
+  :root { --bg:#fcfcfb; --ink:#1b1b1a; --ink2:#5b5a56; --line:#e4e3df; --accent:#1f77b4; --ok:#2ca02c; --warn:#b26b00; --card:#ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#161615; --ink:#ecebe7; --ink2:#a9a8a3; --line:#33332f; --card:#1f1f1d; --warn:#e0a040; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.55 -apple-system, "Apple SD Gothic Neo", "Segoe UI", sans-serif; }
+  header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); padding:10px 16px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; z-index:2; }
+  main { max-width:880px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .meta { color:var(--ink2); font-size:13px; display:flex; gap:10px; flex-wrap:wrap; }
+  .flag { color:var(--warn); }
+  .label { color:var(--ink2); font-size:13px; margin:14px 0 4px; }
+  .text { white-space:pre-wrap; border:1px solid var(--line); border-radius:8px; padding:10px; }
+  textarea { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:transparent; color:var(--ink); font:inherit; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; }
+  .row button, nav button, .toggle { border:1px solid var(--line); background:transparent; color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; font:inherit; }
+  .row button.on { border-color:var(--accent); background:var(--accent); color:#fff; }
+  nav { display:flex; justify-content:space-between; margin-top:16px; gap:8px; }
+  nav button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .verify { display:none; margin-top:10px; border-left:3px solid var(--line); padding-left:10px; color:var(--ink2); font-size:14px; }
+  .saved { color:var(--ok); font-size:13px; }
+  .count { color:var(--ink2); font-size:13px; }
+  .len { font-size:13px; margin-left:6px; padding:1px 8px; border-radius:10px; border:1px solid var(--line); }
+  .len.ok { color:var(--ok); border-color:var(--ok); }
+  .len.near { color:var(--warn); border-color:var(--warn); }
+  .len.over { color:#d62728; border-color:#d62728; }
+</style>
+</head>
+<body>
+<header><b>교수님 형식 Gold QA 검토</b><span class="count" id="progress"></span><span class="saved" id="saved"></span></header>
+<main>
+  <div class="card">
+    <div class="meta"><span id="type"></span><span id="split"></span><span id="concepts"></span><span class="flag" id="flag"></span></div>
+    <div class="label">질문</div><div class="text" id="q"></div>
+    <div class="label">모범 답 <span class="len" id="alen"></span> <span class="count">기준: 공백 기준 30어절 언저리(±7 허용), 1~2문장</span></div><div class="text" id="a"></div>
+    <div class="label">결정</div>
+    <div class="row" id="decision"></div>
+    <div id="edit" style="display:none">
+      <div class="label">수정한 질문</div><textarea id="eq" rows="2"></textarea>
+      <div class="label">수정한 모범 답 <span class="len" id="wc"></span></div><textarea id="ea" rows="3"></textarea>
+    </div>
+    <div class="label">메모</div><textarea id="note" rows="2"></textarea>
+    <div style="margin-top:10px"><button class="toggle" id="show">Claude 보조 검증 보기</button></div>
+    <div class="verify" id="verify"></div>
+  </div>
+  <nav><button id="prev">← 이전</button><button id="next-empty">다음 미검토</button><button class="primary" id="next">저장 후 다음 →</button></nav>
+</main>
+<script>
+let items = [], review = {}, idx = 0, cur = {}, saw = false;
+const $ = id => document.getElementById(id);
+const DEC = [["accept","채택"],["edit","수정"],["reject","폐기"]];
+function words(s) { return s.trim() ? s.trim().split(/\s+/).length : 0; }
+// sentence count like ktide.metrics: split on sentence-ending punctuation
+function sentences(s) { return s.trim() ? s.trim().split(/\n+/).flatMap(l => l.split(/(?<=[.!?。])\s+/)).filter(x => x.trim()).length : 0; }
+// professor: about 30 words (±7 tolerated), 1-2 sentences
+function lenBadge(el, w, n) { const cls = (w > 37 || n > 2) ? "over" : (w > 30 ? "near" : "ok");
+  el.className = "len " + cls; el.textContent = `${w}어절 · ${n}문장` + (cls === "near" ? " · 허용 범위(31~37)" : cls === "over" ? " · 초과" : ""); }
+function render() {
+  const it = items[idx]; if (!it) return;
+  cur = Object.assign({}, review[it.gold_qa_id] || {}); saw = !!cur.saw_verification;
+  $("type").textContent = it.type; $("split").textContent = it.split; $("concepts").textContent = it.concepts.join(" · ");
+  $("flag").textContent = it.touches_public_qa_concept ? "공개 QA와 같은 개념" : "";
+  $("q").textContent = it.question; $("a").textContent = it.answer;
+  lenBadge($("alen"), it.answer_words ?? words(it.answer), it.answer_sentences ?? sentences(it.answer));
+  $("eq").value = cur.edited_question || it.question; $("ea").value = cur.edited_answer || it.answer; $("note").value = cur.note || "";
+  $("decision").innerHTML = ""; DEC.forEach(([v, t]) => { const b = document.createElement("button"); b.textContent = t;
+    if (cur.decision === v) b.classList.add("on"); b.onclick = () => { cur.decision = v; render2(); }; $("decision").appendChild(b); });
+  $("verify").style.display = "none"; const v = it.verification;
+  $("verify").textContent = v ? `판정: ${v.verdict} · 질문 ${v.question_ok ? "OK" : "문제"} · 답 형식 ${v.answer_style_ok ? "OK" : "문제"}\n${v.issue || ""}${v.fixed_answer ? "\n제안 답: " + v.fixed_answer : ""}` : "보조 검증 없음";
+  render2(); progress();
+}
+function render2() { [...$("decision").children].forEach((b, i) => b.classList.toggle("on", cur.decision === DEC[i][0]));
+  $("edit").style.display = cur.decision === "edit" ? "block" : "none"; lenBadge($("wc"), words($("ea").value), sentences($("ea").value)); }
+function progress() { const done = items.filter(i => review[i.gold_qa_id] && review[i.gold_qa_id].decision).length;
+  $("progress").textContent = `${idx+1} / ${items.length} · 검토 ${done}`; }
+$("ea").addEventListener("input", () => lenBadge($("wc"), words($("ea").value), sentences($("ea").value)));
+$("show").onclick = () => { saw = true; $("verify").style.display = "block"; };
+async function save() {
+  const it = items[idx]; if (!cur.decision) return true;
+  const body = { gold_qa_id: it.gold_qa_id, decision: cur.decision, edited_question: $("eq").value, edited_answer: $("ea").value, note: $("note").value, saw_verification: saw };
+  const r = await fetch("/api/review", { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body) });
+  if (r.ok) { review[it.gold_qa_id] = Object.assign(body, {saw_verification: saw}); $("saved").textContent = "저장됨"; setTimeout(() => $("saved").textContent = "", 1200); return true; }
+  $("saved").textContent = "저장 실패: " + await r.text(); return false;
+}
+$("next").onclick = async () => { if (await save() && idx < items.length - 1) { idx++; render(); } };
+$("prev").onclick = () => { if (idx > 0) { idx--; render(); } };
+$("next-empty").onclick = () => { const j = items.findIndex(i => !(review[i.gold_qa_id] && review[i.gold_qa_id].decision)); if (j >= 0) { idx = j; render(); } };
+fetch("/api/items").then(r => r.json()).then(d => { items = d.items; review = d.review || {};
+  const j = items.findIndex(i => !(review[i.gold_qa_id] && review[i.gold_qa_id].decision)); idx = j >= 0 ? j : 0; render(); });
+</script>
+</body>
+</html>

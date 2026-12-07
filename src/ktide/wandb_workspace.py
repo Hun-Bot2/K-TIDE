@@ -1,6 +1,8 @@
 """The K-TIDE W&B workspace views, defined in code.
 
-Two saved views share one panel layout and differ only in the run filter:
+Two saved views share one panel layout and differ only in the run filter.
+Runs are grouped by config.model, so each trained model (its training and evaluation runs)
+is one bar with a fixed Tableau 20 color (ktide.palette); new models get their color without saving.
   - "K-TIDE controlled (FP16)": M0 baseline + FP16 controlled runs (M1-M4 and later)
   - "K-TIDE pilot (BF16)":      M0 baseline + the BF16 pilot runs (M1 data-v1)
 Knowledge accuracy and instruction following are shown separately.
@@ -36,6 +38,7 @@ FILTER_STAGES = ("training", "evaluation")
 # failed/crashed runs stay in the project (never deleted) but are hidden from the views
 FILTER_STATES = ("finished", "running")
 TERM_FORMS = ["ko", "en", "abbr", "mixed"]
+GROUP_KEY = "model"  # config.model, e.g. "M2 · data-v1" (ktide.palette.model_label)
 
 
 def m(section: str, key: str) -> str:
@@ -51,7 +54,27 @@ def plan() -> list[tuple[str, list[dict]]]:
     line = lambda title, y: {"kind": "line", "title": title, "x": "train/global_step", "y": [y]}  # noqa: E731
     bar = lambda title, keys: {"kind": "bar", "title": title, "metrics": keys}  # noqa: E731
     media = lambda title, keys: {"kind": "media", "title": title, "keys": keys}  # noqa: E731
+    scatter = lambda title, x, y: {"kind": "scatter", "title": title, "x": x, "y": y}  # noqa: E731
     return [
+        (
+            f"0. Scorecard: one bar per model ({SPLIT})",
+            [
+                bar("Judge total (1-5)", [m("rubric", "total")]),
+                bar("Strict accuracy (correct only)", [m("reference", "accuracy")]),
+                bar("English term preservation", [m("rules", "term_preservation")]),
+                bar("Both length limits (30 words, 1-2 sentences)", [m("rules", "both_limits")]),
+                scatter(
+                    "Knowledge vs terminology",
+                    m("rules", "term_preservation"),
+                    m("rubric", "accuracy"),
+                ),
+                scatter(
+                    "Knowledge vs length compliance",
+                    m("rules", "both_limits"),
+                    m("reference", "score"),
+                ),
+            ],
+        ),
         (
             "1. Training / validation loss",
             [
@@ -189,6 +212,8 @@ def build(phases):
     def panel(spec):
         if spec["kind"] == "line":
             return wr.LinePlot(title=spec["title"], x=spec["x"], y=spec["y"])
+        if spec["kind"] == "scatter":
+            return wr.ScatterPlot(title=spec["title"], x=spec["x"], y=spec["y"])
         if spec["kind"] == "bar":
             return wr.BarPlot(title=spec["title"], metrics=spec["metrics"], orientation="v")
         return wr.MediaBrowser(
@@ -199,8 +224,18 @@ def build(phases):
         ws.Section(name=name, panels=[panel(p) for p in panels], is_open=True)
         for name, panels in plan()
     ]
+    from wandb_workspaces import expr
+
+    from ktide.palette import color, known_labels
+
     settings = ws.WorkspaceSettings(max_runs=50, x_axis="train/global_step")
-    return sections, settings, ws.RunsetSettings(filters=runset(phases))
+    # one group per model (its training + evaluation runs), colored by palette.color
+    runset_settings = ws.RunsetSettings(
+        filters=runset(phases),
+        groupby=[expr.Config(GROUP_KEY)],
+        group_colors={label: color(label) for label in known_labels()},
+    )
+    return sections, settings, runset_settings
 
 
 def _url(url: str) -> str:
@@ -263,7 +298,12 @@ def check() -> dict[str, list[dict]]:
     views = json.loads(VIEWS_FILE.read_text())
     verify(views)
     keys = {
-        k for _, ps in plan() for p in ps for k in p.get("metrics", p.get("y", p.get("keys", [])))
+        k
+        for _, ps in plan()
+        for p in ps
+        for k in p.get("metrics", p.get("keys", []))
+        + ([p["y"]] if isinstance(p.get("y"), str) else p.get("y", []))
+        + ([p["x"]] if p["kind"] == "scatter" else [])
     }
     api = wandb.Api(overrides={"base_url": "https://api.wandb.ai"}, timeout=20)
     out = {}
@@ -279,6 +319,7 @@ def check() -> dict[str, list[dict]]:
                     "id": run.id,
                     "job_type": run.job_type,
                     "study_phase": run.config.get("study_phase"),
+                    "model": run.config.get(GROUP_KEY),
                     "panel_keys_with_data": len(keys & present),
                 }
             )

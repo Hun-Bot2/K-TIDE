@@ -15,6 +15,7 @@ from time import sleep
 
 from ktide.artifacts import read_json, sha256_json
 from ktide.compare import baseline_dir, deltas, heatmaps, paired
+from ktide.palette import data_label, model_label
 from ktide.train.data import load_qa
 
 B0 = {
@@ -147,6 +148,9 @@ class Receipt:
             "M1": "M1 · Training data (translated terms)",
             "M2": "M2 · Training data (English terms preserved)",
             "lecture-only": "Lecture-only QA build (shared by M1/M2)",
+            "M3": "M3 · Training data (CKU, translated terms)",
+            "M4": "M4 · Training data (CKU, English terms preserved)",
+            "cku-enriched": "CKU-enriched QA build (shared by M3/M4)",
         }
         if self.condition.startswith("CKU-"):
             return self.condition + " · Knowledge dataset"
@@ -166,7 +170,15 @@ class Receipt:
             | ({"params": self.params} if self.params else {})
             | ({"experiment_id": self.experiment_id} if self.experiment_id else {})
             | ({"study_phase": self.study_phase} if self.study_phase else {})
+            | ({"model": self.model} if self.model else {})
         )
+
+    @property
+    def model(self) -> str | None:
+        """Shared by a model's training and evaluation runs; the views group and color by it."""
+        if self.stage not in ("training", "evaluation"):
+            return None
+        return model_label(self.condition, data_label(self.source_id), self.study_phase)
 
 
 def dataset_version(label: str, *paths: Path) -> str:
@@ -255,6 +267,22 @@ def collect_runs(root: Path) -> list[Receipt]:
                 )
                 for split, values in groups:
                     metrics.update(metric_fields(values, ("n", "mean"), f"{section}/{key}/{split}"))
+                # judge error range (items + passes), see ktide.evalset.uncertainty
+                band = source.get("uncertainty", {}).get(f"{section}/{key}")
+                if band:
+                    fields = {
+                        "judge_passes": band["n_passes"],
+                        "ci95_low": band["ci95"][0],
+                        "ci95_high": band["ci95"][1],
+                        **{
+                            f: band[f]
+                            for f in ("judge_sd", "item_agreement")
+                            if band[f] is not None
+                        },
+                    }
+                    metrics.update(
+                        metric_fields(fields, list(fields), f"uncertainty/{section}/{key}")
+                    )
                 # error-analysis slices (aggregates only) for the headline metrics
                 if (section, key) in BREAKDOWN_METRICS:
                     for facet in ("domain", "question_type", "term_form"):
@@ -415,12 +443,40 @@ def collect_runs(root: Path) -> list[Receipt]:
     return records
 
 
+def training_views(directory: Path, qc: dict, version: str, pairs) -> list[Receipt]:
+    """One data receipt per condition: the answer field it trains on (dataset view)."""
+    out = []
+    for condition, variant in pairs:
+        rows = load_qa([directory / "qa.jsonl"], variant)
+        view = f"{condition}-train@" + sha256_json(
+            [[row["question"], row["answer"]] for row in rows]
+        )
+        words = qc["mean_words"][f"answer_{variant}_ko"]
+        view_metrics = {"train/examples": len(rows)}
+        view_metrics.update(metric_fields({"mean_words": words}, ("mean_words",), "answer"))
+        out.append(
+            Receipt(
+                ("course", "research"),
+                "controlled",
+                condition,
+                "data",
+                "not_applicable",
+                view,
+                (version,),
+                (view,),
+                view_metrics,
+            )
+        )
+    return out
+
+
 def collect_data(root: Path) -> list[Receipt]:
     """Dataset build receipts from data_private/ (CKU versions, lecture-only QA)."""
     records = []
     private = root / "data_private"
     parent = ()
-    for variant in ("v1", "v2", "v2_1", "v3"):
+    cku_versions = {}
+    for variant in ("v1", "v2", "v2_1", "v3", "v3_1"):
         path = private / "knowledge" / f"cku_{variant}.jsonl"
         label = f"CKU-{variant.replace('_', '.')}"
         version = dataset_version(label, path)
@@ -448,6 +504,7 @@ def collect_data(root: Path) -> list[Receipt]:
         )
 
         parent = (version,)
+        cku_versions[variant] = version
 
     directory = private / "train/m1_lecture_only"
     coverage = read_json(directory / "coverage.json")
@@ -484,26 +541,38 @@ def collect_data(root: Path) -> list[Receipt]:
             metrics,
         )
     )
-    for condition, variant in (("M1", "translated"), ("M2", "preserved")):
-        rows = load_qa([directory / "qa.jsonl"], variant)
-        view = f"{condition}-train@" + sha256_json(
-            [[row["question"], row["answer"]] for row in rows]
+    records += training_views(directory, qc, version, (("M1", "translated"), ("M2", "preserved")))
+    # M3/M4 were built from CKU v3 (ktide.train_data.enriched_qa), not from later CKU versions
+    lecture_version, cku_version = version, cku_versions["v3"]
+
+    # M3/M4: the same questions answered from CKU v3 (ktide.train_data.enriched_qa), built once
+    directory = private / "train/m3_enriched"
+    if (directory / "qa.jsonl").is_file():
+        qc = read_json(directory / "qc.json")
+        version = dataset_version(
+            "cku-enriched", directory / "qa.jsonl", directory / "term_translations.json"
         )
-        words = qc["mean_words"][f"answer_{variant}_ko"]
-        view_metrics = {"train/examples": len(rows)}
-        view_metrics.update(metric_fields({"mean_words": words}, ("mean_words",), "answer"))
+        metrics = metric_fields(qc, ("qa_count", "failure_count"), "qc")
+        metrics.update(
+            metric_fields(
+                qc, ("similarity_to_m1_answer_mean", "identical_to_m1_answer"), "vs_lecture_only"
+            )
+        )
         records.append(
             Receipt(
                 ("course", "research"),
                 "controlled",
-                condition,
+                "cku-enriched",
                 "data",
                 "not_applicable",
-                view,
+                version,
+                (lecture_version, cku_version),
                 (version,),
-                (view,),
-                view_metrics,
+                metrics,
             )
+        )
+        records += training_views(
+            directory, qc, version, (("M3", "translated"), ("M4", "preserved"))
         )
     return records
 
