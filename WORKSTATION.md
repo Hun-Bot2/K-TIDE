@@ -15,7 +15,8 @@ cd ~/K-TIDE && git pull
 uv sync --group train
 export WANDB_API_KEY=...   # 값은 직접 입력, 파일에 저장하지 않는다
 export HF_TOKEN=...
-export CUDA_VISIBLE_DEVICES=0   # 공용 GPU면 비어 있는 번호
+# GPU는 노트북의 사전 점검 셀이 nvidia-smi로 고른다(다른 프로세스가 쓰는 GPU는 쓰지 않고 멈춤).
+# 특정 GPU를 쓰려면: export CUDA_VISIBLE_DEVICES=<번호>  (이때도 비어 있는지 점검한다)
 ```
 
 연결이 끊겨도 계속되도록 `tmux` 안에서 실행한다.
