@@ -42,7 +42,7 @@
 | Loss·Masking | 답 토큰만(현재와 같음) | 질문을 외우지 않고 답만 배우게 |
 | Learning rate | 1e-4 고정(이후 5e-5·2e-4 비교는 별도) | LoRA 일반 범위, 현재 레시피와 비교 가능하게 |
 | Epoch | **규모 실험에서는 토큰 예산으로 정한다**(§5) | 규모와 업데이트 횟수를 분리하기 위해 |
-| Batch·Accumulation | 유효 32 유지(per-device 8 × accum 4 등) | 현재와 비교 가능 |
+| Batch·Accumulation | 유효 32 유지(A2 Full FT는 A40 48GB에서 per-device 8이 OOM이라 4 × accum 8) | 현재와 비교 가능 |
 | Optimizer·Scheduler | AdamW, cosine, warmup 3% | 현재와 같음 |
 | Max length | 256 유지, 넘는 예시는 선별 단계에서 제외(자르지 않음) | 긴 답은 과제 형식과 맞지 않음 |
 | LoRA | r16, α32, all-linear | [L-2]와 같은 계열, 현재 결과와 비교 가능 |
