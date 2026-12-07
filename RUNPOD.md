@@ -31,11 +31,12 @@ pip install -q uv
 export HF_HOME=/root/hf_cache UV_CACHE_DIR=/root/uv_cache
 uv sync --group train
 export KTIDE_RUNS_ROOT=/root/ktide_runs
+export HF_HUB_ENABLE_HF_TRANSFER=0   # 템플릿이 1로 켜 두지만 hf_transfer는 설치되어 있지 않다
 echo ${WANDB_API_KEY:+WANDB set} ${HF_TOKEN:+HF set}   # 둘 다 set이어야 함
 nvidia-smi
 ```
 
-연결이 끊겨도 계속되도록 `tmux` 안에서 실행한다(`apt-get install -y tmux`가 필요할 수 있다). tmux 안에서 위 `export`(`KTIDE_RUNS_ROOT`, `HF_HOME`, `UV_CACHE_DIR`)를 다시 한다.
+연결이 끊겨도 계속되도록 `tmux` 안에서 실행한다(`apt-get install -y tmux`가 필요할 수 있다). tmux 안에서 위 `export`(`KTIDE_RUNS_ROOT`, `HF_HOME`, `UV_CACHE_DIR`, `HF_HUB_ENABLE_HF_TRANSFER`)를 다시 한다.
 smoke 출력의 step당 시간으로 full 실행 시간을 가늠한다(1단계 약 1,780 optimizer step).
 
 ## 3. 실행
