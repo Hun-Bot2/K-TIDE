@@ -88,6 +88,7 @@ def gold_items(rows: list) -> dict:
         r["gold_qa_id"]: {
             "item_id": r["gold_qa_id"],
             "question": r["question"],
+            "question_ko": r["question"],  # field name used by the split check and audits
             "reference_answer_ko": r["answer"],
             "key_points_ko": [],
             "split": GOLD_SPLIT,
