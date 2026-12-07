@@ -117,6 +117,9 @@ def rubric_pass(rows, nb, batch, model, reasoning):
                         "relevance": vals[1],
                         "constraints": vals[2],
                         "total": round(mean(vals), 4),
+                        # the professor prompt asks for a feedback sentence; keep it to see
+                        # why a criterion lost points (not used in any score)
+                        "feedback": hit.get("feedback", ""),
                     }
     return out
 
@@ -295,6 +298,25 @@ def main(argv=None):
         metrics["reference"]["repeat_accuracy"] = [round(v, 4) for v in per_rep]
         metrics["reference"]["repeat_sd"] = round(pstdev(per_rep), 4) if len(per_rep) > 1 else None
         metrics["reference"]["coverage"] = [len(x) for x in ref_runs]
+
+    # error ranges: item sampling + judge pass-to-pass variation (ktide.evalset.uncertainty)
+    from ktide.evalset.uncertainty import summarize
+
+    verdict = {"correct": 1.0, "partial": 0.5, "incorrect": 0.0}
+    per_pass = {}
+    for key in ("total", "accuracy", "relevance", "constraints") if rubric_runs else ():
+        per_pass[f"rubric/{key}"] = [{i: v[key] for i, v in x.items()} for x in rubric_runs]
+    if ref_runs:
+        per_pass["reference/score"] = [
+            {i: verdict[v["verdict"]] for i, v in x.items()} for x in ref_runs
+        ]
+        per_pass["reference/accuracy"] = [
+            {i: float(v["verdict"] == "correct") for i, v in x.items()} for x in ref_runs
+        ]
+    metrics["uncertainty"] = {
+        "split": split or "all",
+        **{name: summarize(passes) for name, passes in per_pass.items()},
+    }
 
     rule = {r["item_id"]: answer_metrics(r["answer"], None, 128) for r in rows}
     flag = lambda name: lambda r: float(rule[r["item_id"]][name])  # noqa: E731
