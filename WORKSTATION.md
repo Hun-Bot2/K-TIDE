@@ -33,6 +33,15 @@ KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyt
 KTIDE_CONDITION=A1 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
   --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_a1_full notebooks/gpu_train_lora.ipynb
 
+# 2단계 과제 모델: 1단계 공개 ML/NLP 풀 20K(원문 그대로) → 2단계 A1 레시피. A2 = 1단계 Full FT, A3 = 1단계 LoRA.
+# 먼저 smoke로 메모리 확인(가장 긴 배치부터 돈다). Full FT는 1.5B 기준 약 24GB + 활성값이 필요하다.
+KTIDE_CONDITION=A2 uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
+  --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_a2_smoke notebooks/gpu_train_lora.ipynb
+KTIDE_CONDITION=A2 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
+  --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_a2_full notebooks/gpu_train_lora.ipynb
+KTIDE_CONDITION=A3 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
+  --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_a3_full notebooks/gpu_train_lora.ipynb
+
 # 연구 2x2는 KTIDE_CONDITION=M1|M2|M3|M4 (같은 번들). 예: M3
 KTIDE_CONDITION=M3 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
   --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_m3_full notebooks/gpu_train_lora.ipynb
