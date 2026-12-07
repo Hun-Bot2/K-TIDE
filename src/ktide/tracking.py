@@ -243,7 +243,7 @@ def collect_runs(root: Path) -> list[Receipt]:
             )
         )
 
-    for run in sorted((root / "runs/main").glob("M[0-4]/*/eval_metrics.json")):
+    for run in sorted((root / "runs/main").glob("[MA][0-9]/*/eval_metrics.json")):
         condition = run.parent.parent.name
         training = run.parent / "training" / "train_config.json"
         train_config = read_json(training) if training.is_file() else None

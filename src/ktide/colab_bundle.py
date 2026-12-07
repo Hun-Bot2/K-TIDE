@@ -29,6 +29,8 @@ from ktide.professor import REPO_ROOT
 
 EVAL_QUESTIONS = "data_private/evalset/eval_v1_prefreeze_questions.json"
 DEV_QUESTIONS = "data_private/evalset/eval_v1_prefreeze_during_development_questions.json"
+GOLD_QUESTIONS = "data_private/selection/gold_qa_v1/gold_questions.json"
+DEV_GOLD_QUESTIONS = "data_private/evalset/eval_v1_dev_plus_gold_questions.json"
 ALWAYS = ["pyproject.toml", "README.md", "data_private/professor/TEST_Qwen25_SFT.ipynb"]
 
 
@@ -58,6 +60,17 @@ def main(argv=None):
         "--extra", type=Path, nargs="*", default=[], help="other private files to include"
     )
     ap.add_argument("--tag", required=True)
+    ap.add_argument(
+        "--with-gold",
+        action="store_true",
+        help="also answer the professor-style Gold QA questions (dev 156 + gold in one file)",
+    )
+    ap.add_argument(
+        "--allow-unseen",
+        action="store_true",
+        help="assignment track: unseen-concept rows may be in the training data (the assignment "
+        "model learns every concept); eval near-duplicates and duplicates still fail the check",
+    )
     args = ap.parse_args(argv)
 
     from ktide.evalset.split_check import check
@@ -66,7 +79,18 @@ def main(argv=None):
     out = REPO_ROOT / "data_private" / "colab" / f"ktide_bundle_{args.tag}.zip"
     out.parent.mkdir(parents=True, exist_ok=True)
     write_dev_questions()
-    files = [REPO_ROOT / p for p in [*ALWAYS, EVAL_QUESTIONS, DEV_QUESTIONS]]
+    questions_file = DEV_QUESTIONS
+    if args.with_gold:
+        merged = json.loads((REPO_ROOT / DEV_QUESTIONS).read_text(encoding="utf-8"))
+        merged += json.loads((REPO_ROOT / GOLD_QUESTIONS).read_text(encoding="utf-8"))
+        (REPO_ROOT / DEV_GOLD_QUESTIONS).write_text(
+            json.dumps(merged, ensure_ascii=False, indent=1), encoding="utf-8"
+        )
+        questions_file = DEV_GOLD_QUESTIONS
+    files = [
+        REPO_ROOT / p
+        for p in dict.fromkeys([*ALWAYS, EVAL_QUESTIONS, DEV_QUESTIONS, questions_file])
+    ]
     files += sorted((REPO_ROOT / "src" / "ktide").rglob("*.py"))
     files += sorted((REPO_ROOT / "src" / "ktide").rglob("*.html"))
     files += sorted((REPO_ROOT / "src" / "ktide").rglob("*.json"))
@@ -87,8 +111,26 @@ def main(argv=None):
             datasets[key] = sha256_json([[r["question"], r["answer"]] for r in rows])
     # each training dataset is checked on its own: M1 and M3 data share questions by design
     by_dataset = {str(qa.relative_to(REPO_ROOT)): check([qa]) for qa in qa_files}
+
+    def ok(r):
+        if r["passed"]:
+            return True
+        return args.allow_unseen and all(
+            r[k] == 0
+            for k in (
+                "eval_duplicate_ids",
+                "eval_cross_split_near_duplicates",
+                "training_internal_duplicates",
+                "training_vs_eval_near_duplicates",
+            )
+        )
+
     separation = (
-        {"passed": all(r["passed"] for r in by_dataset.values()), "by_dataset": by_dataset}
+        {
+            "passed": all(ok(r) for r in by_dataset.values()),
+            "allow_unseen": args.allow_unseen,
+            "by_dataset": by_dataset,
+        }
         if by_dataset
         else None
     )
@@ -106,7 +148,8 @@ def main(argv=None):
         "sha256_files": sha256_json(sorted(hashes.items())),
         "training_dataset_hashes": datasets,
         "split_check": separation,
-        "dev_questions": DEV_QUESTIONS,
+        "dev_questions": questions_file,  # the notebook answers this file
+        "gold_questions": GOLD_QUESTIONS if args.with_gold else None,
     }
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as z:
         for f in files:
