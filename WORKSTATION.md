@@ -29,7 +29,11 @@ uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to no
 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
   --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_full notebooks/gpu_train_lora.ipynb
 
-# 조건은 KTIDE_CONDITION=M1|M2|M3|M4 로 고른다(네 조건이 한 번들에 있음). 예: M3
+# 과제 모델(A1): 과제 QA v1.2 + 강의 QA + 교수님 공개 QA, course 트랙. dev 156 + Gold QA 120에 답을 생성
+KTIDE_CONDITION=A1 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
+  --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_a1_full notebooks/gpu_train_lora.ipynb
+
+# 연구 2x2는 KTIDE_CONDITION=M1|M2|M3|M4 (같은 번들). 예: M3
 KTIDE_CONDITION=M3 KTIDE_RUN_MODE=full uv run --group train --with ipykernel --with nbconvert jupyter nbconvert --to notebook --execute \
   --ExecutePreprocessor.timeout=-1 --output-dir /tmp --output gpu_train_m3_full notebooks/gpu_train_lora.ipynb
 ```
