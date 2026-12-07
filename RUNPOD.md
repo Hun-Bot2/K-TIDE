@@ -13,21 +13,24 @@
 - 24 GB 카드(RTX 4090 등)는 A2 Full fine-tuning에 부족하다. 노트북의 GPU 사전 점검이 30 GB 미만이면 멈춘다.
 - 48 GB Pod 하나에서 A2 → A3를 차례로 돌리거나, 시간을 줄이려면 Pod 두 개(A2용 48 GB, A3용 24 GB)를 동시에 띄운다.
   A3는 플랫폼과 상관없이 같은 레시피(batch 2 × accum 16, effective 32)로 돈다.
-- 템플릿: CUDA 12.x가 들어간 PyTorch 템플릿. torch는 `uv sync`가 PyPI에서 설치하므로 템플릿의 torch 버전은 상관없다.
-- 디스크: Volume 50 GB 이상(`/workspace`). 1단계 모델·패키지 모델이 각각 약 3 GB, HF 캐시 약 3.5 GB.
+- 템플릿: PyTorch 템플릿 아무거나. torch는 `uv sync`가 PyPI에서 설치하므로(CUDA 13 빌드) 템플릿의 torch 버전은 상관없다.
+  대신 호스트 드라이버가 CUDA 13 이상이어야 한다: `nvidia-smi` 오른쪽 위 `CUDA Version` ≥ 13.0.
+- 디스크: **Container Disk 100 GB**, 모든 작업은 `/root`에서 한다. Global(네트워크) 볼륨 `/workspace`는 chmod를 허용하지 않아
+  `git clone`(core.filemode), `uv sync`, 결과 복사가 실패한다. venv·uv 캐시 약 15 GB, HF 캐시 약 3.5 GB, 조건별 결과 10~15 GB.
+  container disk는 Pod를 Stop/Terminate하면 지워진다. 결과는 노트북이 HF에 올리므로 학습 도중에만 멈추지 않으면 된다.
 - 가격은 시간 단위로 과금된다. 결과가 HF에 올라간 것을 확인하면 Pod를 **Stop/Terminate**한다.
 - 비밀값은 Pod 환경변수(RunPod Secrets)로 넣는다: `WANDB_API_KEY`, `HF_TOKEN`(이 dataset repo에 쓰기 권한만 있는 fine-grained 토큰 권장). 파일에 저장하지 않는다.
 
 ## 2. Pod 안에서 준비 (웹 터미널 또는 SSH)
 
 ```bash
-cd /workspace
-git clone -b p1-baseline-pipeline https://github.com/Hun-Bot2/K-TIDE.git
+cd /root
+git clone https://github.com/Hun-Bot2/K-TIDE.git   # main
 cd K-TIDE
 pip install -q uv
-export HF_HOME=/workspace/hf_cache UV_CACHE_DIR=/workspace/uv_cache   # 캐시도 볼륨에(container disk는 작다)
+export HF_HOME=/root/hf_cache UV_CACHE_DIR=/root/uv_cache
 uv sync --group train
-export KTIDE_RUNS_ROOT=/workspace/ktide_runs   # Pod를 멈춰도 남는 볼륨에 저장
+export KTIDE_RUNS_ROOT=/root/ktide_runs
 echo ${WANDB_API_KEY:+WANDB set} ${HF_TOKEN:+HF set}   # 둘 다 set이어야 함
 nvidia-smi
 ```
