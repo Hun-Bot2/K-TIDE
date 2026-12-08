@@ -25,15 +25,25 @@ TABLEAU = {  # condition -> (dark, light)
     # so A3's purple clashes with M1 under protanopia (dE 1.7) and relies on the bar/axis labels
     "A2": ("#c49c94", "#e7cfc9"),
     "A3": ("#9467bd", "#c5b0d5"),
+    # teacher-rewrite experiment (A2 recipe): A4 paired rows as-is, A5 GPT rewrite.
+    # No Tableau 20 hue left passes CVD dE >= 8 against all above; these rely on labels too
+    "A4": ("#e377c2", "#f7b6d2"),
+    "A5": ("#bcbd22", "#dbdb8d"),
 }
 DATA_VERSIONS = ("data-v1", "data-v2", "data-v3", "data-v4")
-ASSIGNMENT_DATA = {"A1": ("asg-v1.2",), "A2": ("pool-v1",), "A3": ("pool-v1",)}
+ASSIGNMENT_DATA = {
+    "A1": ("asg-v1.2",),
+    "A2": ("pool-v1",),
+    "A3": ("pool-v1",),
+    "A4": ("rwa-v1",),
+    "A5": ("rwg-v1",),
+}
 PILOT = "BF16 pilot"
 
 
 def data_label(text: str) -> str | None:
     """'...colab-t4-data-v1-mxijw344' -> 'data-v1'; assignment data 'asg-v1.2' likewise."""
-    found = re.search(r"(?:data|asg|pool)-v\d+(?:\.\d+)?", text)
+    found = re.search(r"(?:data|asg|pool|rwa|rwg)-v\d+(?:\.\d+)?", text)
     return found.group(0) if found else None
 
 

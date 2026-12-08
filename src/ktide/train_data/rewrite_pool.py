@@ -19,9 +19,18 @@ Output (private): data_private/train/stage1_rewrite_v1/<teacher>/qa.jsonl, one r
 with ``provenance: "llm_teacher"``, the teacher model, prompt version and the original ``qa_id``;
 raw teacher replies go to raw/ (kept, never overwritten). Existing rows are skipped on rerun.
 
+Arms (``--build-arms``): the rows every listed teacher rewrote, minus rows whose rewrite is over
+MAX_TOKENS or whose rewritten question is a near-duplicate (Dice >= 0.8) of an evaluation, Gold QA
+or professor question; the same original rows go to the as-is arm, so arms stay paired.
+Output: data_private/train/stage1_rw_v1/<arm>/qa.jsonl + summary.json (rows, tokens per arm).
+
+Claude as teacher was stopped on 2026-12-08: its safeguards rejected most batches (the request is
+to produce training data for another model). We do not work around that; arms use GPT only.
+
 Usage:
     uv run python -m ktide.train_data.rewrite_pool --teacher gpt --n 12            # pilot
-    uv run python -m ktide.train_data.rewrite_pool --teacher claude --n 5000 --workers 4
+    uv run python -m ktide.train_data.rewrite_pool --teacher gpt --n 5000 --workers 4
+    uv run python -m ktide.train_data.rewrite_pool --build-arms --teachers gpt
 """
 
 from __future__ import annotations
@@ -38,6 +47,7 @@ from ktide.professor import REPO_ROOT
 
 POOL = REPO_ROOT / "data_private" / "train" / "stage1_pool_v1" / "qa.jsonl"
 OUT = REPO_ROOT / "data_private" / "train" / "stage1_rewrite_v1"
+ARMS = REPO_ROOT / "data_private" / "train" / "stage1_rw_v1"
 PROMPT_VERSION = "rw-v1"
 SEED = 0
 TEACHERS = {"gpt": ("codex", "gpt-6.2-sol"), "claude": ("claude", "claude-opus-5-5")}
@@ -123,14 +133,63 @@ def merge(batch: list[dict], reply: dict, teacher: str) -> list[dict]:
     return out
 
 
+def build_arms(teachers: list[str], src: Path = OUT, out: Path = ARMS) -> dict:
+    from transformers import AutoTokenizer
+
+    from ktide.train_data.stage1_pool import MAX_TOKENS, LeakIndex, eval_questions
+
+    if out.exists():
+        raise SystemExit(f"{out} exists; arms are never overwritten (make a new version)")
+    pool = {json.loads(line)["qa_id"]: json.loads(line) for line in POOL.open(encoding="utf-8")}
+    rewritten = {
+        t: {(r := json.loads(line))["orig_qa_id"]: r for line in (src / t / "qa.jsonl").open()}
+        for t in teachers
+    }
+    tok = AutoTokenizer.from_pretrained("Qwen/Qwen2.5-1.5B-Instruct")
+    leak = LeakIndex(eval_questions())
+    n_tokens = lambda r: len(tok(r["question_ko"] + "\n" + r["answer_ko"])["input_ids"])  # noqa: E731
+    common = sorted(set.intersection(*(set(v) for v in rewritten.values())))
+    keep, dropped = [], {"over_max_tokens": 0, "eval_near_duplicate": 0}
+    for qid in common:
+        rows = [rewritten[t][qid] for t in teachers]
+        if any(n_tokens(r) > MAX_TOKENS for r in rows):
+            dropped["over_max_tokens"] += 1
+        elif any(leak.max_dice(r["question_ko"]) >= 0.8 for r in rows):
+            dropped["eval_near_duplicate"] += 1
+        else:
+            keep.append(qid)
+    arms = {"asis": [pool[q] for q in keep]}
+    arms |= {t: [rewritten[t][q] for q in keep] for t in teachers}
+    summary = {"teachers": teachers, "rewritten": {t: len(v) for t, v in rewritten.items()},
+               "common": len(common), "dropped": dropped, "rows": len(keep), "arms": {}}
+    for name, rows in arms.items():
+        (out / name).mkdir(parents=True)
+        with (out / name / "qa.jsonl").open("w", encoding="utf-8") as f:
+            for r in rows:
+                f.write(json.dumps(r, ensure_ascii=False) + "\n")
+        toks = sorted(n_tokens(r) for r in rows)
+        summary["arms"][name] = {"rows": len(rows), "tokens_total": sum(toks),
+                                 "tokens_median": toks[len(toks) // 2] if toks else None}
+    (out / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
+    print(json.dumps(summary, indent=1))
+    return summary
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--teacher", choices=sorted(TEACHERS), required=True)
-    ap.add_argument("--n", type=int, required=True, help="rows (same rows for every teacher)")
+    ap.add_argument("--teacher", choices=sorted(TEACHERS))
+    ap.add_argument("--n", type=int, help="rows (same rows for every teacher)")
+    ap.add_argument("--build-arms", action="store_true")
+    ap.add_argument("--teachers", nargs="+", choices=sorted(TEACHERS), default=["gpt"])
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=OUT)
     args = ap.parse_args(argv)
+    if args.build_arms:
+        build_arms(args.teachers)
+        return
+    if not args.teacher or not args.n:
+        ap.error("--teacher and --n are required unless --build-arms")
 
     rows = [json.loads(line) for line in POOL.open(encoding="utf-8")]
     picked = sample(rows, args.n)
