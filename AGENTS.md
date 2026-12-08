@@ -16,7 +16,7 @@
 
 - 완료(시스템 구축·검증 단계): P0~P2 강의 분석, CKU v3/v3.1, 평가셋 v1(dev 156), Gold QA 120,
   M0~M2 LoRA, 과제 모델 A1(`docs/progress/assignment_training_data-v1.md`), Judge 채점기·오차 범위, W&B 뷰.
-- 진행 중(2026-12-07 사용자 결정): **데이터 확장 + DistilQwen2.5식 학습.**
+- 진행 중(2026-12-07 사용자 결정): **데이터 확장 + DistilQwen2.5식 학습.** (A2/A3는 하이퍼파라미터만 따름. 2026-12-08부터 교사 재작성 실험: `docs/research/rewrite_experiment.md`)
   1단계(지식) = 공개 ML/NLP QA를 재작성 없이 그대로 학습(`ktide.train_data.stage1_pool`, 약 20K),
   2단계(형식) = 과제 QA로 한국어 1~2문장 형식 복원. Full fine-tuning과 LoRA를 같은 데이터로 비교한다.
   추론 시 반복 샘플링은 교수님 노트북(단일 greedy)에서 불가하므로, 쓴다면 학습 데이터 구축 단계에서만 쓴다.
