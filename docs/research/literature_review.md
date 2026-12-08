@@ -173,6 +173,29 @@ Judge 불확실성 관련 문헌(Miller, Rating Roulette 등)은 `judge_uncertai
 | Applicability | 우리 1단계는 약 480만 토큰 × 3 epoch로 이 논문의 IFT 규모(약 1억 토큰)보다도 작다. 규모로는 IFT에 가까워 높은 rank의 LoRA가 Full FT에 근접할 수 있고, 목적(새 지식 주입)으로는 CPT에 가까워 Full FT가 유리할 수 있다. 어느 쪽인지는 1.5B·이 규모에서 검증되지 않았으므로 A2(Full FT)와 A3(LoRA)를 같은 데이터로 비교해 확인한다 |
 | Decision | A3의 LoRA는 모든 linear 모듈·α=2r 유지, rank는 논문 권장 쪽으로 높이는 것을 검토(r=64 → 256) |
 
+## 8-3. 미세조정으로 지식 주입하기 (2026-12-08 검토)
+
+열람 방식: 서브에이전트가 arXiv 본문(HTML, LIMA는 PDF)을 열람. Allen-Zhu & Li는 본문 검색까지 직접 확인, 나머지 5편(HTML)은 본문을
+요약 도구로 읽고 일부 그림·문단만 직접 확인. 7편 모두 arXiv 페이지에 학회명이 없어 **arXiv preprint**로 인용한다. 그림에만 있는 수치는 쓰지 않는다.
+
+| 논문 | 열람 | 설정 | 확인한 결과 | 우리 적용성 |
+|---|---|---|---|---|
+| Allen-Zhu & Li, Physics of LMs 3.1 (arXiv 2309.14316 v3) | §2–7, 부록 A·C·D·H | 합성 전기 10만 명, GPT-2 124M~682M | 사람당 다양한 서술 5개(문장 순서 섞기 포함)로 QA 미세조정 시험 정확도 9.7% → 96.6%(§4.2, Fig. 3). 같은 서술만 5번은 41%. 증강 없이 사전학습 → QA 미세조정은 거의 0%(§4.1). BIO+QA 혼합 학습은 86.6%(§3). 부록 D: QA 미세조정에는 LoRA가 대체로 Full FT보다 낫다 | 사실 하나가 한 가지 표현으로만 나오면 외워도 꺼내 쓰지 못한다는 기계적 근거. 단 합성 개체-속성 사실·소형 모델·정확 일치 채점이라 개념 설명형 답에는 미검증 |
+| Ovadia et al., Fine-Tuning or Retrieval? (arXiv 2312.05934 v3) | §3–8, 부록 A·B | Llama2/Mistral/Orca2 7B, 비지도 지속 사전학습, 객관식 | 시사 사건: Llama2 기본 0.353, 일반 FT 0.219(기본보다 낮음), paraphrase FT 0.392(Table 2). paraphrase 수가 늘수록 정확도가 단조 증가(§6, 수치는 그림) | 사실별 paraphrase 수가 중요하다는 직접 근거. 문서 지속 사전학습·객관식이라 효과 크기는 옮겨 오지 않는다 |
+| Gekhman et al., Fine-Tuning on New Knowledge (arXiv 2405.05904 v3) | §1–7, §11, 부록 A·C(뒷부분 미열람) | PaLM 2-S, 폐쇄형 EntityQuestions | 모델이 모르는 예시는 훨씬 느리게 맞춰지고(§4.3), 수렴까지 학습하면 성능을 해친다(Table 2: Unknown만 학습 시 early stop 37.5, 수렴 25.8). MaybeKnown만 학습이 가장 좋다(43.6) | SFT로 새 사실을 넣기 어렵고 오래 학습하면 환각이 는다는 경고. checkpoint는 loss가 아니라 과제 점수로 고른다 |
+| Jiang et al., Instruction-tuned LMs are Better Knowledge Learners (arXiv 2402.12847 v2) | §2–5, §8, Table 1–4, 부록 B | Llama-2 7B/70B, Wiki2023 | 7B EM: 문서 → QA 30.3, QA를 먼저 학습한 뒤 QA+문서(PIT) 45.4, PIT++ 48.1(Table 1·2). 문서 perplexity가 1에 가까워도 QA 정확도는 낮다("perplexity curse", §4.1). epoch 1/5/10: 33.3/45.8/46.5 | "지식 단계 → 형식 단계" 설계에 가장 가까운 근거. 우리 1단계는 우리 개념을 다루는 문서형 텍스트가 없어 이 효과를 쓰지 못한다 |
+| Yang et al., Synthetic Continued Pretraining / EntiGraph (arXiv 2409.07431 v2) | §1–7, 부록 C 일부 | Llama 3 8B, 문서 265개(1.3M 토큰) → 합성 455M 토큰 | 폐쇄형 객관식 39.49% → 56.22%(Fig. 2). 개체 관계 기반 합성이 단순 재서술보다 잘 늘어나고, 합성 토큰 수에 로그 선형으로 오른다 | 다양성 있는 합성 확장의 근거. 규모(수억 토큰)·모델 크기 차이가 커서 방향성만 참고. 대량 합성은 사용자 승인 필요 |
+| Mecklenburg et al., Injecting New Knowledge via SFT (arXiv 2404.00213 v2) | §3–7 | GPT-4 LoRA r16, 2023 스포츠 사건 | 원자적 사실별 QA 10개(fact-based)가 토큰 수 기준 생성보다 일관되게 낫다(§6.3). 토큰 기준은 10배에서도 사실의 약 20%가 질문으로 다뤄지지 않는다(§6.2). 같은 예산이면 epoch보다 데이터 다양성이 낫다(§7) | 우리 오답 패턴(학습 답에 있는 사실은 조금 맞히고 없는 사실은 기본 모델 수준)과 같다. 단 GPT-4 기준이라 1.5B에서는 미검증 |
+| Zhou et al., LIMA (arXiv 2305.11206 v1) | §2–3, §5–6, 부록 B | LLaMa 65B, 1,000개 | 지식은 사전학습에서 오고 정렬은 형식을 가르친다는 가설(§2). 학습할수록 held-out perplexity가 올라도 생성 품질은 오른다(부록 B) | 2단계를 형식 학습으로 보는 근거. eval loss 상승만으로 과적합을 판정하지 않는다 |
+
+**종합(근거 강도 순)**
+
+1. 사실마다 **여러 표현**으로 노출해야 꺼내 쓸 수 있다(Allen-Zhu & Li, Ovadia, Mecklenburg가 같은 방향). 개념당 QA를 늘리는 것과 사실당 표현을 늘리는 것은 다르다.
+2. 문서형 설명과 QA를 **함께**(QA 먼저 또는 섞어서) 학습하는 쪽이 문서 → QA보다 낫다(Jiang, Allen-Zhu & Li 혼합 학습).
+3. checkpoint는 eval loss가 아니라 과제 점수로 고른다(Gekhman, LIMA 부록 B).
+4. Full FT와 LoRA 중 어느 쪽이 나은지는 근거가 부족하다(직접 비교는 Allen-Zhu & Li 부록 D뿐, 소형 합성 설정).
+5. 한계: 1.5B instruct 모델, 한국어, LLM Judge로 채점하는 단답 생성은 어느 논문도 다루지 않았다.
+
 ## 9. 참고 문서 (논문 외)
 
 | 자료 | URL | 열람 | 내용 | 쓰임 |
