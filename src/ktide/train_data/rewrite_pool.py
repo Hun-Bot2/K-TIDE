@@ -144,24 +144,36 @@ def main(argv: list[str] | None = None) -> None:
     batches = [todo[i : i + args.batch] for i in range(0, len(todo), args.batch)]
     print(f"{args.teacher}: {len(picked)} sampled, {len(done)} done, {len(batches)} batches to run")
 
-    def work(batch):
+    def ask(batch):
         reply = call(args.teacher, batch_prompt(batch))
         raw = out_dir / "raw" / f"{batch[0]['qa_id']}_{len(batch)}.json"
         if not raw.exists():
             raw.write_text(json.dumps(reply, ensure_ascii=False, default=str), encoding="utf-8")
-        return merge(batch, reply, args.teacher), reply
+        return merge(batch, reply, args.teacher)
 
-    ok = failed = 0
+    def work(batch):
+        """One call per batch; rows the reply misses (e.g. a refused or cut-off batch) are
+        retried one at a time, once. Rows that still fail are returned as missing."""
+        got = ask(batch)
+        if len(got) < len(batch) and len(batch) > 1:
+            have = {g["orig_qa_id"] for g in got}
+            for r in batch:
+                if r["qa_id"] not in have:
+                    got += ask([r])
+        have = {g["orig_qa_id"] for g in got}
+        return got, [r["qa_id"] for r in batch if r["qa_id"] not in have]
+
+    ok, missing = 0, []
     with ThreadPoolExecutor(args.workers) as pool, out_file.open("a", encoding="utf-8") as f:
-        for got, reply in pool.map(work, batches):
+        for got, miss in pool.map(work, batches):
             for row in got:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
             ok += len(got)
-            failed += 0 if got else 1
-            if not got:
-                print("batch failed:", reply.get("returncode"), reply.get("stderr_tail", "")[-300:])
-    print(f"wrote {ok} rows ({failed} failed batches) -> {out_file}")
+            missing += miss
+    if missing:
+        (out_dir / "missing.txt").write_text("\n".join(missing) + "\n", encoding="utf-8")
+    print(f"wrote {ok} rows, {len(missing)} still missing (missing.txt) -> {out_file}")
 
 
 if __name__ == "__main__":
