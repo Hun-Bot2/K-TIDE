@@ -57,3 +57,10 @@ def test_build_arms_pairs_rows(tmp_path, monkeypatch):
     asis = [json.loads(x) for x in (tmp_path / "arms/asis/qa.jsonl").open()]
     gpt = [json.loads(x) for x in (tmp_path / "arms/gpt/qa.jsonl").open()]
     assert s["rows"] == 3 and [r["qa_id"] for r in asis] == [r["orig_qa_id"] for r in gpt]
+
+
+def test_parse_array_with_code_fences_inside():
+    item = {"id": "s1-1", "instruction": "Q", "response": "Use:\n```python\nx = 1\n```\nDone."}
+    text = json.dumps([item])
+    assert rp.parse_array(text) == [item]
+    assert rp.parse_array("```json\n" + text + "\n```") == [item]

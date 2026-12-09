@@ -44,7 +44,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
-from ktide.judge import call_claude, call_codex, extract_json_array
+from ktide.judge import call_claude, call_codex
 from ktide.professor import REPO_ROOT
 
 POOL = REPO_ROOT / "data_private" / "train" / "stage1_pool_v1" / "qa.jsonl"
@@ -86,6 +86,27 @@ def sample(rows: list[dict], n: int, seed: int = SEED) -> list[dict]:
     return picked[:n]
 
 
+def parse_array(text: str) -> list:
+    """The reply's JSON array. Responses may contain code fences (```python), so the whole text is
+    tried first and only an outer fence (the reply starting with ```) is stripped."""
+    text = text.strip()
+    try:
+        return json.loads(text)
+    except json.JSONDecodeError:
+        pass
+    if text.startswith("```"):
+        text = text.split("\n", 1)[1] if "\n" in text else ""
+        text = text[: text.rfind("```")] if text.rstrip().endswith("```") else text
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end < 0:
+        raise ValueError("no JSON array in reply")
+    return json.loads(text[start : end + 1])
+
+
 def batch_prompt(batch: list[dict]) -> str:
     items = [
         {"id": r["qa_id"], "instruction": r["question_ko"], "original_response": r["answer_ko"]}
@@ -103,7 +124,7 @@ def call(teacher: str, prompt: str) -> dict:
 
 def merge(batch: list[dict], reply: dict, teacher: str) -> list[dict]:
     try:
-        items = {x["id"]: x for x in extract_json_array(reply["text"]) if isinstance(x, dict)}
+        items = {x["id"]: x for x in parse_array(reply.get("text", "")) if isinstance(x, dict)}
     except Exception:
         return []
     out = []
