@@ -39,8 +39,9 @@ import argparse
 import json
 import random
 import threading
+import time
 from collections import defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
 from ktide.judge import call_claude, call_codex, extract_json_array
@@ -134,6 +135,23 @@ def merge(batch: list[dict], reply: dict, teacher: str) -> list[dict]:
     return out
 
 
+def recover(todo: list[dict], raw_dir: Path, teacher: str) -> list[dict]:
+    """Rows for still-missing ids found in saved teacher replies (first valid reply wins)."""
+    left = {r["qa_id"]: r for r in todo}
+    out = []
+    for raw in sorted(raw_dir.glob("*.json")):
+        if not left:
+            break
+        try:
+            reply = json.loads(raw.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        for row in merge(list(left.values()), reply, teacher):
+            if left.pop(row["orig_qa_id"], None) is not None:
+                out.append(row)
+    return out
+
+
 def build_arms(teachers: list[str], src: Path = OUT, out: Path = ARMS) -> dict:
     from transformers import AutoTokenizer
 
@@ -201,6 +219,15 @@ def main(argv: list[str] | None = None) -> None:
     if out_file.exists():
         done = {json.loads(line)["orig_qa_id"] for line in out_file.open(encoding="utf-8")}
     todo = [r for r in picked if r["qa_id"] not in done]
+    recovered = recover(todo, out_dir / "raw", args.teacher)
+    if recovered:  # replies saved by an earlier run that stopped before writing them
+        with out_file.open("a", encoding="utf-8") as f:
+            for row in recovered:
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+        got_ids = {r["orig_qa_id"] for r in recovered}
+        done |= got_ids
+        todo = [r for r in todo if r["qa_id"] not in got_ids]
+        print(f"recovered {len(recovered)} rows from saved replies")
     batches = [todo[i : i + args.batch] for i in range(0, len(todo), args.batch)]
     print(f"{args.teacher}: {len(picked)} sampled, {len(done)} done, {len(batches)} batches to run")
 
@@ -214,8 +241,10 @@ def main(argv: list[str] | None = None) -> None:
             limited.set()
             return []
         raw = out_dir / "raw" / f"{batch[0]['qa_id']}_{len(batch)}.json"
-        if not raw.exists():
-            raw.write_text(json.dumps(reply, ensure_ascii=False, default=str), encoding="utf-8")
+        if raw.exists():  # keep every reply; never overwrite an earlier one
+            stamp = f"{time.strftime('%Y%m%d-%H%M%S')}_{threading.get_ident()}"
+            raw = raw.with_name(f"{raw.stem}_{stamp}.json")
+        raw.write_text(json.dumps(reply, ensure_ascii=False, default=str), encoding="utf-8")
         return merge(batch, reply, args.teacher)
 
     def work(batch):
@@ -232,7 +261,9 @@ def main(argv: list[str] | None = None) -> None:
 
     ok, missing = 0, []
     with ThreadPoolExecutor(args.workers) as pool, out_file.open("a", encoding="utf-8") as f:
-        for got, miss in pool.map(work, batches):
+        futures = [pool.submit(work, b) for b in batches]
+        for fut in as_completed(futures):  # write each batch as soon as it finishes
+            got, miss = fut.result()
             for row in got:
                 f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
