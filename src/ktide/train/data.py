@@ -37,6 +37,7 @@ def load_qa(paths: list[Path], variant: str) -> list[dict]:
                     {
                         "id": r.get("qa_id"),
                         "concept_id": r.get("concept_id"),
+                        "question_type": r.get("question_type"),
                         "question": r["question_ko"].strip(),
                         "answer": answer.strip(),
                     }
@@ -66,15 +67,43 @@ def encode(tokenizer, system_prompt: str, question: str, answer: str, max_len: i
     return {"input_ids": full_ids, "labels": labels, "attention_mask": [1] * len(full_ids)}
 
 
-def build(
-    tokenizer, system_prompt: str, rows: list[dict], max_len: int, val_ratio: float, seed: int
-):
+def split_rows(rows: list[dict], val_ratio: float, seed: int) -> tuple[list[dict], list[dict]]:
+    """Seeded shuffle, then the first n_val rows are validation (the split every run used)."""
     rng = random.Random(seed)
     rows = rows[:]
     rng.shuffle(rows)
     n_val = max(1, int(len(rows) * val_ratio)) if len(rows) > 20 else 0
-    enc = [encode(tokenizer, system_prompt, r["question"], r["answer"], max_len) for r in rows]
-    return enc[n_val:], enc[:n_val]
+    return rows[n_val:], rows[:n_val]
+
+
+def oversample(rows: list[dict], types: list[str], factor: int) -> list[dict]:
+    """Repeat rows whose question_type is in `types` so each appears `factor` times in total."""
+    if factor < 1:
+        raise ValueError("factor must be >= 1")
+    wanted = set(types)
+    extra = [r for r in rows if r.get("question_type") in wanted] * (factor - 1)
+    return rows + extra
+
+
+def build(
+    tokenizer,
+    system_prompt: str,
+    rows: list[dict],
+    max_len: int,
+    val_ratio: float,
+    seed: int,
+    oversample_types: list[str] | None = None,
+    oversample_factor: int = 1,
+):
+    """Encode the train/validation split. Oversampling touches the training rows only, after the
+    split, so the validation rows stay the same as in a run without it."""
+    train, val = split_rows(rows, val_ratio, seed)
+    if oversample_types and oversample_factor > 1:
+        train = oversample(train, oversample_types, oversample_factor)
+    enc = lambda rs: [  # noqa: E731
+        encode(tokenizer, system_prompt, r["question"], r["answer"], max_len) for r in rs
+    ]
+    return enc(train), enc(val)
 
 
 class Collator:

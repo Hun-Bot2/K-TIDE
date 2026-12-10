@@ -90,6 +90,13 @@ def parse(argv=None):
     ap.add_argument("--batch", type=int, default=8)
     ap.add_argument("--accum", type=int, default=4)
     ap.add_argument("--val-ratio", type=float, default=0.05)
+    ap.add_argument(
+        "--oversample-types",
+        nargs="*",
+        default=[],
+        help="question_type values whose training rows are repeated (validation rows unchanged)",
+    )
+    ap.add_argument("--oversample-factor", type=int, default=1, help="total copies per such row")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--precision", choices=["auto", "fp16", "bf16"], default="auto")
     ap.add_argument("--max-steps", type=int, default=-1, help="smoke test: stop after N steps")
@@ -261,7 +268,16 @@ def main(argv=None):
     dataset_version = f"{args.condition}-train@" + sha256_json(
         [[r["question"], r["answer"]] for r in rows]
     )
-    train, val = build(tok, system_prompt, rows, args.max_len, args.val_ratio, args.seed)
+    train, val = build(
+        tok,
+        system_prompt,
+        rows,
+        args.max_len,
+        args.val_ratio,
+        args.seed,
+        oversample_types=args.oversample_types,
+        oversample_factor=args.oversample_factor,
+    )
     manifest = (
         json.loads(args.bundle_manifest.read_text()) if args.bundle_manifest.is_file() else {}
     )
@@ -292,6 +308,7 @@ def main(argv=None):
         "max_len": args.max_len,
         "seed": args.seed,
         "precision": precision,
+        "oversample": {"types": args.oversample_types, "factor": args.oversample_factor},
         "variant": args.variant,
         "base_revision": revision,
         "tokenizer_revision": revision,  # tokenizer files come from the same base revision
@@ -428,6 +445,7 @@ def main(argv=None):
         "hf_dataset_revision": recipe["hf_dataset_revision"],
         "tokenizer_revision": revision,
         "data_label": args.data_label,
+        "oversample": recipe["oversample"],
         "trainable_params": trainable,
         "total_params": total,
         "system_prompt": "research prompt (40 whitespace-separated word units)",
