@@ -26,7 +26,7 @@ AGENTS.md의 비공개 경계와 `docs/research/evaluation_protocol.md`를 따�
 | `limitation` | "X의 한계 한 가지는?" | 한계와 그 이유 |
 | `consequence` | "~하면 어떤 문제가 생기는가?", "X가 없으면 어떻게 되는가?" | 결과와 원인 |
 | `judgment` | "X는 항상 좋은가?", "X만 쓰면 충분한가?" | 판단(대개 "아니다/상황에 따라")과 근거 |
-| `calculation` | 작은 수치를 주고 값을 묻는다(예: 확률·빈도·지표·파라미터 수) | 최종 값과 핵심 계산식 한 줄. 30어절 안에서 검산 가능하게 |
+| `calculation` | 작은 수치를 주고 값을 묻는다(예: 확률·빈도·지표·파라미터 수) | 최종 값과 핵심 계산식 한 줄. 40어절 안에서 검산 가능하게 |
 
 - `calculation` 문항은 질문에 필요한 수치를 모두 주고, 정답이 하나로 정해지게 한다. 소수는 반올림 자릿수를 질문에 명시한다.
   정답은 직접 계산해 두 번 검산한다(Python으로 확인). 강의의 공식과 표기를 따른다.
@@ -49,7 +49,7 @@ AGENTS.md의 비공개 경계와 `docs/research/evaluation_protocol.md`를 따�
 
 ## 정답(reference_answer_ko)
 
-- **한국어 1~2문장, 공백 기준 30어절 이내.** 질문에 직접 답하고 핵심 이유를 포함한다. 서론·인사 없음.
+- **한국어 공백 기준 40어절 이하.** 질문에 직접 답하고 핵심 이유를 포함한다. 서론·인사 없음.
 - 근거는 CKU(`core_answer_ko`, `definition_ko`, `mechanism_ko`, `purpose_ko`, `limitations_ko`, `contrast_with`,
   `misconceptions_ko`)와 강의 페이지. CKU가 강의와 다르게 기록한 부분(`lecture_alignment`)은 강의 정의를 우선한다.
 - 지정 전문 용어(NLP, SFT, Tokenizer, LoRA, Embedding, Transformer, Attention 등 `preserve_english: true`)는 영어 원어로 쓴다.

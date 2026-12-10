@@ -2,12 +2,13 @@
 
 Three metric families, all written into the run directory:
 
-A. Instructor-rubric judge (no reference): the professor's EVAL_SYSTEM_PROMPT, batched, repeated.
+A. Rubric judge (no reference): batched and repeated, using the run's format policy.
    -> eval_rubric_r{k}.json, aggregated in eval_metrics.json["rubric"]
 B. Reference-based judge: the judge sees the reference answer and key points and labels each answer
    correct / partial / incorrect. Accuracy = correct rate; score = correct + 0.5 * partial.
    -> eval_ref_r{k}.json, aggregated in eval_metrics.json["reference"]
-C. Rule-based: word/sentence limits, required English terms preserved (TPR), language mix.
+C. Rule-based: word limit, required English terms preserved (TPR), and language mix.
+   Historical runs also report the original sentence-limit metrics.
 
 Every metric is broken down by split, domain, question_type and term_form.
 
@@ -30,7 +31,7 @@ from pathlib import Path
 from statistics import mean, pstdev
 
 from ktide.judge import call_codex, extract_json_array
-from ktide.metrics import answer_metrics
+from ktide.metrics import WORD_LIMIT, answer_metrics
 from ktide.professor import REPO_ROOT, load_professor_notebook
 
 EVAL = REPO_ROOT / "data_private" / "evalset"
@@ -120,13 +121,13 @@ def pmap(fn, chunks):
         return list(ex.map(fn, chunks))
 
 
-def rubric_pass(rows, nb, batch, model, reasoning):
+def rubric_pass(rows, system_prompt, batch, model, reasoning):
     out = {}
     chunks = list(batches(rows, batch))
 
     def call(chunk):
         body = "\n\n".join(f"[질문] {r['question']}\n[답변] {r['answer']}" for r in chunk)
-        return call_codex(f"{nb.eval_system_prompt.rstrip()}\n\n{body}\n", model, reasoning)
+        return call_codex(f"{system_prompt.rstrip()}\n\n{body}\n", model, reasoning)
 
     for chunk, raw in zip(chunks, pmap(call, chunks), strict=True):
         try:
@@ -206,6 +207,23 @@ def breakdown(rows, items, value_fn):
     return dict(res)
 
 
+def resume_pass(path, rows, judge):
+    results = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    missing = [row for row in rows if row["item_id"] not in results]
+    if missing:
+        results.update(judge(missing))
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+        temporary.replace(path)
+    completed = sum(row["item_id"] in results for row in rows)
+    if completed != len(rows):
+        raise SystemExit(
+            f"{path.name}: Judge coverage {completed}/{len(rows)}. "
+            "Check Codex CLI availability and output, then rerun to score missing items."
+        )
+    return results
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("run_dir", type=Path)
@@ -250,12 +268,18 @@ def main(argv=None):
         raise SystemExit(f"no items in split {split!r}")
     suffix = f"_{split}" if split else ""
     nb = load_professor_notebook()
+    config_path = run / "config.json"
+    config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
+    word_only = config.get("inference", {}).get("format_policy") == "word_limit_only"
+    rubric_prompt = nb.research_eval_system_prompt if word_only else nb.eval_system_prompt
     meta = {
+        "format_policy": "word_limit_only" if word_only else "legacy",
         "judge": {"tool": "codex", "model": args.model, "reasoning": args.reasoning},
         "repeats": args.repeats,
         "batch": args.batch,
         "n_items": len(rows),
         "judge_split": split,
+        "word_limit_eojeol": WORD_LIMIT,
         "n_judged": len(judge_rows) if not (args.skip_rubric and args.skip_ref) else 0,
     }
 
@@ -263,28 +287,16 @@ def main(argv=None):
     for k in range(1, args.repeats + 1):
         if not args.skip_rubric:
             path = run / f"eval_rubric{suffix}_r{k}.json"
-            if not path.exists():
-                path.write_text(
-                    json.dumps(
-                        rubric_pass(judge_rows, nb, args.batch, args.model, args.reasoning),
-                        ensure_ascii=False,
-                        indent=1,
-                    ),
-                    encoding="utf-8",
-                )
-            rubric_runs.append(json.loads(path.read_text(encoding="utf-8")))
+            rubric_runs.append(resume_pass(
+                path, judge_rows,
+                lambda rows: rubric_pass(rows, rubric_prompt, args.batch, args.model, args.reasoning),
+            ))
         if not args.skip_ref:
             path = run / f"eval_ref{suffix}_r{k}.json"
-            if not path.exists():
-                path.write_text(
-                    json.dumps(
-                        ref_pass(judge_rows, items, args.batch, args.model, args.reasoning),
-                        ensure_ascii=False,
-                        indent=1,
-                    ),
-                    encoding="utf-8",
-                )
-            ref_runs.append(json.loads(path.read_text(encoding="utf-8")))
+            ref_runs.append(resume_pass(
+                path, judge_rows,
+                lambda rows: ref_pass(rows, items, args.batch, args.model, args.reasoning),
+            ))
         print(f"repeat {k}/{args.repeats} done")
 
     metrics = {"meta": meta}
@@ -354,16 +366,14 @@ def main(argv=None):
         **{name: summarize(passes) for name, passes in per_pass.items()},
     }
 
-    rule = {r["item_id"]: answer_metrics(r["answer"], None, 128) for r in rows}
+    rule = {
+        r["item_id"]: answer_metrics(r["answer"], None, 128, legacy_sentences=not word_only)
+        for r in rows
+    }
     flag = lambda name: lambda r: float(rule[r["item_id"]][name])  # noqa: E731
     value_fns.update(
         {
             ("rules", "word_limit"): flag("within_word_limit"),
-            ("rules", "sentence_limit"): flag("within_sentence_limit"),
-            ("rules", "both_limits"): lambda r: float(
-                rule[r["item_id"]]["within_word_limit"]
-                and rule[r["item_id"]]["within_sentence_limit"]
-            ),
             ("rules", "term_preservation"): lambda r: term_preserved(
                 r["answer"], items[r["item_id"]].get("required_terms", [])
             ),
@@ -372,6 +382,11 @@ def main(argv=None):
             ("rules", "source_mention_rate"): flag("mentions_source"),
         }
     )
+    if not word_only:
+        value_fns[("rules", "sentence_limit")] = flag("within_sentence_limit")
+        value_fns[("rules", "both_limits")] = lambda r: float(
+            rule[r["item_id"]]["within_word_limit"] and rule[r["item_id"]]["within_sentence_limit"]
+        )
     metrics["rules"] = {
         key: breakdown(rows, items, fn)
         for (section, key), fn in value_fns.items()

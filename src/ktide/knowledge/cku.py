@@ -11,7 +11,7 @@ from ktide.audit.filter_corpus import identity, write_jsonl
 from ktide.knowledge.build import rows
 from ktide.knowledge.extract import write_json
 from ktide.knowledge.visual import load
-from ktide.metrics import sentence_count, word_count
+from ktide.metrics import WORD_LIMIT, sentence_count, word_count
 
 FIELDS = (
     "core_answer_ko",
@@ -52,8 +52,7 @@ def validate(units, concepts, allowed, complete=True):
             *FIELDS,
         } <= row.keys()
         assert row["provenance"] == "llm_teacher"
-        assert 1 <= word_count(row["core_answer_ko"]) <= 30
-        assert 1 <= sentence_count(row["core_answer_ko"]) <= 2
+        assert 1 <= word_count(row["core_answer_ko"]) <= WORD_LIMIT
         assert 2 <= sentence_count(row["definition_ko"]) <= 3
         assert len(row["misconceptions_ko"]) <= 3
         assert {target["concept_id"] for target in row["contrast_with"]} <= concepts.keys()

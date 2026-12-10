@@ -11,7 +11,7 @@
 | `cku_ids` | CKU ID 목록(0개 이상) | 질문이 묻는 개념. 여러 개념의 비교면 모두. `relevant=no`면 비움 |
 | `question_type` | definition / mechanism / purpose / limitation / comparison / misconception / result / calculation / other | 질문이 요구하는 답의 종류. 두 유형이 섞이면 주된 쪽 |
 | `answer_correct` | correct / partial / wrong / cannot_judge | 원문 답이 해당 CKU의 정의·원리와 맞는가. 핵심이 맞고 사소한 누락이면 `partial`, 핵심이 틀리면 `wrong`, 개념이 CKU 범위를 넘어 판단할 근거가 없으면 `cannot_judge`. 답 형식(길이, 언어)은 보지 않는다 |
-| `usable` | yes / no | 1~2문장 한국어 답으로 옮겨도 의미가 유지되는가. 문맥(지문, 코드, 표)이 있어야 답할 수 있으면 `no` |
+| `usable` | yes / no | 40어절 이하 한국어 답으로 옮겨도 의미가 유지되는가. 문맥(지문, 코드, 표)이 있어야 답할 수 있으면 `no` |
 | `note` | 자유 | 판단 근거가 애매할 때 한 줄 |
 
 ## 예시(가상, 공개 데이터가 아님)

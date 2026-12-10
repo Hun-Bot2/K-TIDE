@@ -36,7 +36,7 @@
 | 필드 | 내용 |
 |---|---|
 | `question_ko` | 짧은 한국어 질문. 정답을 질문 안에 드러내지 않는다 |
-| `reference_answer_ko` | 1~2문장, 30어절 이내. CKU v2.1과 강의 근거로 작성 |
+| `reference_answer_ko` | 공백 기준 40어절 이하. CKU v2.1과 강의 근거로 작성 |
 | `key_points_ko` | 정답이 반드시 담아야 할 핵심 요소(1~3개) |
 | `required_terms` | 답에서 영어 원어로 유지되어야 할 용어 |
 | `question_type`, `term_form`, `domain`, `concept_id`, `variant_group` | 층화 정보 |
@@ -45,7 +45,7 @@
 
 ## 자동 필터
 
-1. 정답 길이: 30어절 이내, 1~2문장(`ktide.metrics`)
+1. 정답 길이: 공백 기준 40어절 이하(`ktide.metrics`)
 2. 정답 노출: 질문과 정답의 핵심 표현이 과도하게 겹치는 문항 제거
 3. 중복: 문자 n-gram 유사도로 같은 세트 안의 거의 같은 질문 제거
 4. 표기 일치: `term_form`과 질문의 실제 표기가 일치하는지

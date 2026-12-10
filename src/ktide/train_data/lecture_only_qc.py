@@ -12,7 +12,7 @@ from itertools import combinations
 from pathlib import Path
 from statistics import mean
 
-from ktide.metrics import SENTENCE_LIMIT, WORD_LIMIT, sentence_count, word_count
+from ktide.metrics import WORD_LIMIT, word_count
 
 PROMPT = "prompts/codex_m1_lecture_only_qa.md"
 FORBIDDEN_PDF = "2026-NLP-LLM 모델 경량화.pdf"
@@ -243,7 +243,7 @@ def validate(
             answer = row[field]
             words = word_count(answer)
             word_counts[field].append(words)
-            if not 1 <= words <= WORD_LIMIT or not 1 <= sentence_count(answer) <= SENTENCE_LIMIT:
+            if not 1 <= words <= WORD_LIMIT:
                 fail("answer_length", qa_id=qa_id, field=field)
             if not HANGUL.search(answer):
                 fail("missing_korean_answer", qa_id=qa_id, field=field)

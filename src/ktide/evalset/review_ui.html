@@ -101,7 +101,7 @@
   <div class="grid">
     <div>
       <h3>새 문항 작성</h3>
-      <p class="small">질문과 정답만 쓰면 됩니다. 개념은 나중에 자동으로 연결합니다. 시험에 나올 법한 질문을 직접 쓰세요. 교수님 공개 질문을 베끼지 않습니다. 정답은 1~2문장, 30어절 이내.</p>
+      <p class="small">질문과 정답만 쓰면 됩니다. 개념은 나중에 자동으로 연결합니다. 시험에 나올 법한 질문을 직접 쓰세요. 교수님 공개 질문을 베끼지 않습니다. 정답은 공백 기준 40어절 이하.</p>
       <div class="label">개념 (선택: 비워 두면 나중에 자동으로 연결)</div>
       <select id="h-concept" class="full"></select>
       <div class="label">질문</div>
@@ -146,7 +146,7 @@ function sentences(s) {
   return n;
 }
 function countLabel(s) {
-  const w = words(s), n = sentences(s), ok = w > 0 && w <= 30 && n >= 1 && n <= 2;
+  const w = words(s), n = sentences(s), ok = w > 0 && w <= 40;
   return {text: `${w}어절 · ${n}문장`, ok};
 }
 

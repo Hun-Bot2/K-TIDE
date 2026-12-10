@@ -24,7 +24,7 @@ from pathlib import Path
 from statistics import mean
 
 from ktide.judge import call_codex, extract_json_array
-from ktide.metrics import SENTENCE_LIMIT, WORD_LIMIT, sentence_count, word_count
+from ktide.metrics import WORD_LIMIT, word_count
 from ktide.professor import REPO_ROOT
 from ktide.train_data.lecture_only_qc import (
     LATIN,
@@ -121,8 +121,6 @@ class Terms:
             out.append(f"주제 용어를 영어 원어로 쓸 것: {' 또는 '.join(self.topic_forms(concept))}")
         if not 1 <= word_count(answer) <= WORD_LIMIT:
             out.append(f"{WORD_LIMIT}어절 초과 또는 빈 답변")
-        if not 1 <= sentence_count(answer) <= SENTENCE_LIMIT:
-            out.append("1~2문장이 아님")
         for match in self.english.finditer(answer):
             if match["particle"] and not english_particle(
                 match["term"], PARTICLE_SLOTS[match["particle"]], self.rules

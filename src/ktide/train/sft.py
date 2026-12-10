@@ -255,7 +255,7 @@ def main(argv=None):
     revision = args.revision or HfApi().model_info(args.base).sha
 
     tok = AutoTokenizer.from_pretrained(args.base, revision=revision)
-    system_prompt = load_professor_notebook().system_prompt
+    system_prompt = load_professor_notebook().research_system_prompt
     rows = load_qa(args.qa, args.variant)
     # same identifier as the W&B data run for this condition (ktide.tracking)
     dataset_version = f"{args.condition}-train@" + sha256_json(
@@ -430,7 +430,7 @@ def main(argv=None):
         "data_label": args.data_label,
         "trainable_params": trainable,
         "total_params": total,
-        "system_prompt": "professor evaluation prompt (fixed)",
+        "system_prompt": "research prompt (40 whitespace-separated word units)",
         "wandb_run_id": run.id if run else None,
         "wandb_mode": wandb_mode,
         "status": "running",

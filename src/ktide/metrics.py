@@ -2,8 +2,7 @@
 
 Definitions (documented so the paper can cite them precisely):
 
-* word_count   — ``len(answer.split())``: whitespace-separated tokens (어절), as stated in the
-                 professor's system prompt ("공백으로 구분한 30어절").
+* word_count   — ``len(answer.split())``: whitespace-separated units (어절).
 * sentence_count — number of non-empty segments after splitting on sentence-final punctuation
                  ``. ! ? 。`` (and their full-width forms) that are followed by whitespace or
                  end-of-string. A period between digits (``0.5``) or inside a token without a
@@ -24,7 +23,7 @@ from __future__ import annotations
 import re
 from statistics import mean
 
-WORD_LIMIT = 30
+WORD_LIMIT = 40
 SENTENCE_LIMIT = 2
 
 _SENT_END = re.compile(r"(?<=[.!?。．！？])(?=\s|$)")
@@ -69,36 +68,36 @@ def script_stats(answer: str) -> dict:
     }
 
 
-def answer_metrics(answer: str, n_tokens: int | None, max_new_tokens: int) -> dict:
+def answer_metrics(
+    answer: str, n_tokens: int | None, max_new_tokens: int, *, legacy_sentences: bool = True
+) -> dict:
     wc = word_count(answer)
     sc = sentence_count(answer)
-    return {
+    metrics = {
         "word_count": wc,
         "sentence_count": sc,
         "within_word_limit": wc <= WORD_LIMIT,
-        "within_sentence_limit": 1 <= sc <= SENTENCE_LIMIT,
         "is_empty": not answer.strip(),
         "n_tokens": n_tokens,
         "max_tokens_reached": (n_tokens is not None and n_tokens >= max_new_tokens),
         **script_stats(answer),
         **style_stats(answer),
     }
+    if legacy_sentences:
+        metrics["within_sentence_limit"] = 1 <= sc <= SENTENCE_LIMIT
+    return metrics
 
 
 def _rate(rows: list[dict], key: str) -> float | None:
     return round(mean(1.0 if r[key] else 0.0 for r in rows), 4) if rows else None
 
 
-def aggregate_rule_metrics(rows: list[dict]) -> dict:
+def aggregate_rule_metrics(rows: list[dict], *, legacy_sentences: bool = True) -> dict:
     if not rows:
         return {"n": 0}
-    return {
+    metrics = {
         "n": len(rows),
         "word_limit_compliance": _rate(rows, "within_word_limit"),
-        "sentence_limit_compliance": _rate(rows, "within_sentence_limit"),
-        "both_limits_compliance": round(
-            mean(float(r["within_word_limit"] and r["within_sentence_limit"]) for r in rows), 4
-        ),
         "empty_rate": _rate(rows, "is_empty"),
         "max_tokens_reached_rate": _rate(rows, "max_tokens_reached"),
         "han_rate": _rate(rows, "has_han"),
@@ -107,3 +106,9 @@ def aggregate_rule_metrics(rows: list[dict]) -> dict:
         "mean_word_count": round(mean(r["word_count"] for r in rows), 2),
         "max_word_count": max(r["word_count"] for r in rows),
     }
+    if legacy_sentences:
+        metrics["sentence_limit_compliance"] = _rate(rows, "within_sentence_limit")
+        metrics["both_limits_compliance"] = round(
+            mean(float(r["within_word_limit"] and r["within_sentence_limit"]) for r in rows), 4
+        )
+    return metrics

@@ -19,7 +19,7 @@ AGENTS.md의 비공개 경계를 따른다. 모든 입력과 출력은 로컬 `d
    CKU가 강의의 정의·표기·범위와 모순되지 않는가. 강의가 다르게 설명하면 `lecture_difference`에 요지를 쓴다.
    (CKU 작성자는 191개 모두 `consistent: true`로 기록했으므로 이 항목을 특히 꼼꼼히 본다.)
 3. **`core_answer_ko` 품질:** "X란 무엇인가?"에 직접 답하는가, 핵심이 빠지지 않았는가, 지나치게 모호하지 않은가,
-   한국어 1~2문장·30어절 이내인가. 교수님 채점 기준(정확성, 질문 부합성, 간결성)으로 1~5점을 매긴다.
+   한국어 공백 기준 40어절 이하인가. 교수님 채점 기준(정확성, 질문 부합성, 간결성)으로 1~5점을 매긴다.
 4. **용어 정책:** 지정 전문 용어(NLP, SFT, Tokenizer, LoRA, Embedding, Transformer, Attention 등)를 영어 원어로 유지했는가,
    약어 풀이(`terminology.full_form`)가 **NLP 분야의 뜻**인가, 불필요한 영어를 남발하지 않았는가.
 5. **누락:** 시험에서 자주 묻는 핵심 오해(`misconceptions_ko`)나 혼동 개념(`contrast_with`)이 빠졌다면 제안한다.
@@ -43,5 +43,5 @@ AGENTS.md의 비공개 경계를 따른다. 모든 입력과 출력은 로컬 `d
  "checked_pages": [{"file": "NLP/...", "page": 3}], "reviewer": {"tool": "claude", "model": "<모델명>"}}
 ```
 
-- 수정안(`suggested_*`)은 실제로 고칠 필요가 있을 때만 쓴다. `suggested_core_answer_ko`도 30어절 이내 1~2문장이어야 한다.
+- 수정안(`suggested_*`)은 실제로 고칠 필요가 있을 때만 쓴다. `suggested_core_answer_ko`도 공백 기준 40어절 이하이어야 한다.
 - 개념 설명이나 강의 문장을 `data_private/` 밖에 쓰지 않는다. 공개 문서는 따로 작성하지 않는다.

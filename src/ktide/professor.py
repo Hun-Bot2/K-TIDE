@@ -17,10 +17,13 @@ import ast
 import hashlib
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+
+from ktide.metrics import WORD_LIMIT
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_NOTEBOOK = REPO_ROOT / "data_private" / "professor" / "TEST_Qwen25_SFT.ipynb"
@@ -56,6 +59,19 @@ class ProfessorNotebook:
     @property
     def system_prompt(self) -> str:
         return self.constants["SYSTEM_PROMPT"]
+
+    @property
+    def research_system_prompt(self) -> str:
+        prompt = re.sub(r"1\s*[~–-]\s*2\s*문장\s*[,，]\s*", "", self.system_prompt)
+        return re.sub(r"\d+(?=\s*어절)", str(WORD_LIMIT), prompt)
+
+    @property
+    def research_eval_system_prompt(self) -> str:
+        return re.sub(
+            r"(?m)^(\d+\.\s*\*\*제약조건 준수 .*?\*\*:).*$",
+            rf"\1 답변이 공백으로 구분한 {WORD_LIMIT}어절 이내인가?",
+            self.eval_system_prompt,
+        )
 
     @property
     def eval_system_prompt(self) -> str:

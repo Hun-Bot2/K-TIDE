@@ -44,7 +44,7 @@ CKU v2.1의 각 개념에 대해 교재에서 **실질적으로 설명하는 절
    `lecture_alignment.textbook_note`에 쓴다(예: Average Precision의 분모, 표기 차이). 어느 쪽이 맞는지 임의로 판단하지 않는다.
 4. **교재로 보강할 수 있는 빈 항목**(`mechanism_ko`, `limitations_ko`, `formula`, `misconceptions_ko`, `contrast_with`)은 교재 근거로 채운다.
    이때 `basis`는 `slp_textbook`이다.
-5. `core_answer_ko`는 교재와 모순되지 않는지 확인하고, 필요할 때만 고친다(한국어 1~2문장, 30어절 이내,
+5. `core_answer_ko`는 교재와 모순되지 않는지 확인하고, 필요할 때만 고친다(한국어 공백 기준 40어절 이하,
    `particle_rules.json`의 조사 규칙, 영어 전문 용어 유지). 혼동 행렬 용어(True/False Positive/Negative)는 영어로 쓴다.
 6. 교재에는 있지만 개념 지도에 없는 개념은 추가하지 않는다. `data_private/external/slp/out_of_scope_candidates.json`에
    후보로만 기록한다(강의에도 있는지 확인한 결과와 함께).
@@ -63,7 +63,7 @@ CKU v2.1의 각 개념에 대해 교재에서 **실질적으로 설명하는 절
   - `cku_v3`가 개념 지도의 모든 개념을 정확히 한 번씩 포함
   - `basis`에 `slp_textbook`이 있으면 `sources.slp`가 비어 있지 않고, 그 파일이 `Speech-Language/`의 유지 대상 파일이며 페이지가 범위 안
   - `_excluded/` 파일을 근거로 쓰지 않음
-  - `core_answer_ko` 30어절 이내 1~2문장, 조사 규칙 일치
+  - `core_answer_ko` 공백 기준 40어절 이하, 조사 규칙 일치
 - `docs/progress/P2g_slp_grounding.md`에 **집계 수치만** 쓴다: 교재 근거가 있는 개념 수, `not_in_slp` 수,
   `basis` 분포 변화(v2.1 → v3), 교정한 필드 수(필드별), 강의·교재 차이를 기록한 개념 수, 범위 밖 후보 수.
   교재 문장, 개념 설명, 파일 경로 외의 내용은 쓰지 않는다.

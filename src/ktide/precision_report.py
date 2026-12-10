@@ -27,7 +27,7 @@ ROWS = [
     ("Judge accuracy (1-5)", "rubric", "accuracy", 2),
     ("Judge relevance (1-5)", "rubric", "relevance", 2),
     ("Judge constraints (1-5)", "rubric", "constraints", 2),
-    ("30-word limit", "rules", "word_limit", 3),
+    ("Word limit", "rules", "word_limit", 3),
     ("1-2 sentences", "rules", "sentence_limit", 3),
     ("Both length limits", "rules", "both_limits", 3),
     ("English term preservation", "rules", "term_preservation", 3),

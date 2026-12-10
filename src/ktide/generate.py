@@ -24,6 +24,7 @@ from ktide.artifacts import (
     sha256_json,
     write_json,
 )
+from ktide.metrics import WORD_LIMIT, answer_metrics
 from ktide.professor import load_professor_notebook
 
 DEFAULT_MODEL = "Qwen/Qwen2.5-1.5B-Instruct"
@@ -120,6 +121,8 @@ def main(argv: list[str] | None = None) -> Path:
     print(f"[run] {out}")
 
     load_model = nb.fn("load_model")
+    system_prompt = nb.research_system_prompt
+    nb.namespace["SYSTEM_PROMPT"] = system_prompt
     answer_questions = nb.fn("answer_questions")
     max_new_tokens = nb.constants["MAX_NEW_TOKENS"]
 
@@ -130,7 +133,9 @@ def main(argv: list[str] | None = None) -> Path:
     dtype = str(model.dtype)
 
     gen_cfg = effective_generation_config(model, tokenizer, max_new_tokens)
-    official = device.startswith("cuda") and dtype == "torch.float16"
+    official = (
+        device.startswith("cuda") and dtype == "torch.float16" and system_prompt == nb.system_prompt
+    )
 
     config = {
         "experiment": args.experiment,
@@ -142,7 +147,9 @@ def main(argv: list[str] | None = None) -> Path:
         "inference": {
             "code": "professor_notebook.load_model + answer_questions (executed verbatim)",
             "professor_notebook_sha256": nb.sha256,
-            "system_prompt": nb.system_prompt,
+            "system_prompt": system_prompt,
+            "word_limit_eojeol": WORD_LIMIT,
+            "format_policy": "word_limit_only",
             "max_new_tokens": max_new_tokens,
             "batch_size": nb.constants["BATCH_SIZE"],
             "device": device,
@@ -170,7 +177,6 @@ def main(argv: list[str] | None = None) -> Path:
     if len(answers) != len(questions):
         raise RuntimeError(f"answer count {len(answers)} != question count {len(questions)}")
 
-    from ktide.metrics import answer_metrics
 
     preds, rule_rows = [], []
     for i, (q, a) in enumerate(zip(questions, answers, strict=True), 1):
@@ -190,7 +196,7 @@ def main(argv: list[str] | None = None) -> Path:
             {
                 "question_number": i,
                 "question_id": q.question_id,
-                **answer_metrics(a, n_tok, max_new_tokens),
+                **answer_metrics(a, n_tok, max_new_tokens, legacy_sentences=False),
             }
         )
 

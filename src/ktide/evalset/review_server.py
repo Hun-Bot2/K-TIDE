@@ -22,7 +22,7 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from ktide.metrics import sentence_count, word_count
+from ktide.metrics import WORD_LIMIT, sentence_count, word_count
 from ktide.professor import REPO_ROOT
 
 EVAL = REPO_ROOT / "data_private" / "evalset"
@@ -51,7 +51,7 @@ def atomic_write(path: Path, obj) -> None:
 
 def answer_check(text: str) -> dict:
     wc, sc = word_count(text), sentence_count(text)
-    return {"words": wc, "sentences": sc, "ok": 0 < wc <= 30 and 1 <= sc <= 2}
+    return {"words": wc, "sentences": sc, "ok": 0 < wc <= WORD_LIMIT}
 
 
 def load_items():

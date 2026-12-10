@@ -243,7 +243,12 @@ def collect_runs(root: Path) -> list[Receipt]:
             )
         )
 
-    for run in sorted((root / "runs/main").glob("[MA][0-9]/*/eval_metrics.json")):
+    main_runs = root / "runs/main"
+    evaluation_runs = [
+        *main_runs.glob("[MA][0-9]/*/eval_metrics.json"),
+        *main_runs.glob("EXP906/*/eval_metrics.json"),
+    ]
+    for run in sorted(evaluation_runs):
         condition = run.parent.parent.name
         training = run.parent / "training" / "train_config.json"
         train_config = read_json(training) if training.is_file() else None
@@ -363,7 +368,11 @@ def collect_runs(root: Path) -> list[Receipt]:
             )
         )
 
-    for config_path in sorted((root / "runs/main").glob("M[1-4]/*/training/train_config.json")):
+    training_configs = [
+        *main_runs.glob("M[1-4]/*/training/train_config.json"),
+        *main_runs.glob("EXP906/*/training/train_config.json"),
+    ]
+    for config_path in sorted(training_configs):
         config = read_json(config_path)
         if config.get("track") == "smoke" or config.get("status", "finished") != "finished":
             continue

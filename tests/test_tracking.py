@@ -70,10 +70,17 @@ def test_optimization_runs_stay_out_of_research():
     assert make(("course",), "optimization").tags == ["course"]
 
 
-def test_legacy_receipts_when_local_sources_are_available():
+def test_legacy_receipts_when_local_sources_are_available(tmp_path):
     root = Path(__file__).resolve().parents[1]
     if not (root / "data_private/train/m1_lecture_only/coverage.json").is_file():
         pytest.skip("legacy data is private")
+    if not any((root / "runs/main/M0").glob("*/eval_metrics.json")):
+        archived_runs = sorted((root / "data_private/archive").glob("experiments_*/runs"))
+        if not archived_runs:
+            pytest.skip("legacy runs are unavailable")
+        (tmp_path / "runs").symlink_to(archived_runs[-1], target_is_directory=True)
+        (tmp_path / "data_private").symlink_to(root / "data_private", target_is_directory=True)
+        root = tmp_path
     rows = collect(root)
     assert len({row.run_id for row in rows}) == len(rows)
     assert {row.project for row in rows} == {"K-TIDE"}

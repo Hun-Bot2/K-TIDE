@@ -22,7 +22,7 @@ import sys
 from collections import Counter
 
 from ktide.evalset.map_human import map_items
-from ktide.metrics import sentence_count, word_count
+from ktide.metrics import WORD_LIMIT, word_count
 from ktide.professor import REPO_ROOT
 
 EVAL = REPO_ROOT / "data_private" / "evalset"
@@ -176,8 +176,8 @@ def import_():
                 it["reference_original"] = it["reference_answer_ko"]
                 it["reference_answer_ko"] = row["edited_answer"].strip()
         ref = it["reference_answer_ko"]
-        if d != "reject" and not (word_count(ref) <= 30 and 1 <= sentence_count(ref) <= 2):
-            problems.append((row["item_id"], "reference exceeds 30 words or 2 sentences"))
+        if d != "reject" and not 0 < word_count(ref) <= WORD_LIMIT:
+            problems.append((row["item_id"], f"reference is empty or exceeds {WORD_LIMIT} words"))
         it["status"] = {
             "accept": "human_accepted",
             "edit": "human_edited",
@@ -219,8 +219,8 @@ def import_():
                 "note": rc.get("note", ""),
             }
             ref = it["reference_answer_ko"]
-            if action != "reject" and not (word_count(ref) <= 30 and 1 <= sentence_count(ref) <= 2):
-                problems.append((iid, "rechecked reference exceeds 30 words or 2 sentences"))
+            if action != "reject" and not 0 < word_count(ref) <= WORD_LIMIT:
+                problems.append((iid, f"reference is empty or exceeds {WORD_LIMIT} words"))
             rechecked[action] += 1
     undecided = sorted(reviewable - seen_rows)
     if undecided:

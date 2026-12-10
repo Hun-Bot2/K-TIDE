@@ -75,7 +75,7 @@ Codex가 작성한 `data_private/knowledge/cku_v1.jsonl`(191개)을 Claude가 �
 
 ### 5. 작성 규칙(유지)
 
-- `core_answer_ko`: 한국어 1~2문장, 공백 기준 30어절 이내, 질문에 직접 답하고 핵심 이유를 포함한다. `ktide.metrics`로 확인한다.
+- `core_answer_ko`: 한국어 공백 기준 40어절 이하, 질문에 직접 답하고 핵심 이유를 포함한다. `ktide.metrics`로 확인한다.
 - 설명은 바꿔 쓰고(paraphrase), 외부 자료는 실제로 열어 본 것만 출처로 적는다.
 - 교수님 공개 질문 11개의 표현이나 답변을 예시로 쓰지 않는다.
 
@@ -91,7 +91,7 @@ Codex가 작성한 `data_private/knowledge/cku_v1.jsonl`(191개)을 Claude가 �
 - 반영·비교 스크립트는 `src/ktide/knowledge/` 아래에 만든다. 비공개 내용을 코드나 테스트에 넣지 않는다.
 - `tests/test_cku.py`에 v2 검사를 추가한다:
   - 191개 모두 v2가 정확히 하나 있고, 모든 리뷰 항목에 결정 기록이 있음
-  - `core_answer_ko`가 30어절 이내 1~2문장
+  - `core_answer_ko`가 공백 기준 40어절 이하
   - `lecture_alignment`에 `scope_unverified`나 빈 `lecture_summary`가 없음
   - `core` 개념의 `misconceptions_ko`가 비어 있지 않음(예외는 사유 기록이 있을 때만)
   - `contrast_with`가 양방향으로 기록됨

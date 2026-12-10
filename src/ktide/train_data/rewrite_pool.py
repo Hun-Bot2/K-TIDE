@@ -176,6 +176,7 @@ def recover(todo: list[dict], raw_dir: Path, teacher: str) -> list[dict]:
 def build_arms(teachers: list[str], src: Path = OUT, out: Path = ARMS) -> dict:
     from transformers import AutoTokenizer
 
+    from ktide.evalset.split_check import norm
     from ktide.train_data.stage1_pool import MAX_TOKENS, LeakIndex, eval_questions
 
     if out.exists():
@@ -189,7 +190,9 @@ def build_arms(teachers: list[str], src: Path = OUT, out: Path = ARMS) -> dict:
     leak = LeakIndex(eval_questions())
     n_tokens = lambda r: len(tok(r["question_ko"] + "\n" + r["answer_ko"])["input_ids"])  # noqa: E731
     common = sorted(set.intersection(*(set(v) for v in rewritten.values())))
-    keep, dropped = [], {"over_max_tokens": 0, "eval_near_duplicate": 0}
+    keep = []
+    dropped = {"over_max_tokens": 0, "eval_near_duplicate": 0, "internal_duplicate": 0}
+    seen_questions: list[set[str]] = [set() for _ in range(len(teachers) + 1)]
     for qid in common:
         rows = [rewritten[t][qid] for t in teachers]
         if any(n_tokens(r) > MAX_TOKENS for r in rows):
@@ -197,7 +200,15 @@ def build_arms(teachers: list[str], src: Path = OUT, out: Path = ARMS) -> dict:
         elif any(leak.max_dice(r["question_ko"]) >= 0.8 for r in rows):
             dropped["eval_near_duplicate"] += 1
         else:
+            questions = [norm(r["question_ko"]) for r in [pool[qid], *rows]]
+            if any(
+                question in seen for question, seen in zip(questions, seen_questions, strict=True)
+            ):
+                dropped["internal_duplicate"] += 1
+                continue
             keep.append(qid)
+            for question, seen in zip(questions, seen_questions, strict=True):
+                seen.add(question)
     arms = {"asis": [pool[q] for q in keep]}
     arms |= {t: [rewritten[t][q] for q in keep] for t in teachers}
     summary = {"teachers": teachers, "rewritten": {t: len(v) for t, v in rewritten.items()},

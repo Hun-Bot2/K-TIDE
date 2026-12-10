@@ -1,6 +1,6 @@
 """Evaluation A — professor-compatible LLM Judge.
 
-The judge receives exactly the professor's EVAL_SYSTEM_PROMPT plus the ``judge_input.txt`` text
+The judge receives the rubric prompt for the run's format policy plus its ``judge_input.txt`` text
 ([질문]/[답변] pairs). No reference answers, lecture material, model names or training details are
 given, mirroring the professor's setup. All questions of a run are judged in one call, as in the
 notebook example.
@@ -169,7 +169,11 @@ def main(argv: list[str] | None = None) -> None:
     preds = read_json(run / "predictions.json")
     judge_input = (run / "judge_input.txt").read_text(encoding="utf-8")
     nb = load_professor_notebook()
-    prompt = build_prompt(nb.eval_system_prompt, judge_input)
+    config_path = run / "config.json"
+    config = read_json(config_path) if config_path.exists() else {}
+    word_only = config.get("inference", {}).get("format_policy") == "word_limit_only"
+    system_prompt = nb.research_eval_system_prompt if word_only else nb.eval_system_prompt
+    prompt = build_prompt(system_prompt, judge_input)
 
     raw_json, raw_txt = run / "judge_raw_response.json", run / "judge_raw_response.txt"
     if args.parse_only:
@@ -190,7 +194,7 @@ def main(argv: list[str] | None = None) -> None:
         raw = (
             call_codex(prompt, args.model, args.reasoning)
             if args.backend == "codex"
-            else call_claude(prompt, nb.eval_system_prompt, judge_input, args.model)
+            else call_claude(prompt, system_prompt, judge_input, args.model)
         )
         raw |= {
             "model": args.model,
@@ -210,7 +214,9 @@ def main(argv: list[str] | None = None) -> None:
             "judge_model": raw.get("model"),
             "judge_reasoning": raw.get("reasoning"),
         },
-        "evaluation_B_rule_based": aggregate_rule_metrics(rule_rows),
+        "evaluation_B_rule_based": aggregate_rule_metrics(
+            rule_rows, legacy_sentences=not word_only
+        ),
     }
     write_json(run / "metrics.json", metrics)
     print(json.dumps(metrics, ensure_ascii=False, indent=2))

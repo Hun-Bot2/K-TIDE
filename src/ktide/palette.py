@@ -29,6 +29,7 @@ TABLEAU = {  # condition -> (dark, light)
     # No Tableau 20 hue left passes CVD dE >= 8 against all above; these rely on labels too
     "A4": ("#e377c2", "#f7b6d2"),
     "A5": ("#bcbd22", "#dbdb8d"),
+    "EXP906": ("#8c564b", "#c49c94"),
 }
 DATA_VERSIONS = ("data-v1", "data-v2", "data-v3", "data-v4")
 ASSIGNMENT_DATA = {
@@ -37,6 +38,7 @@ ASSIGNMENT_DATA = {
     "A3": ("pool-v1",),
     "A4": ("rwa-v1",),
     "A5": ("rwg-v1",),
+    "EXP906": ("asg-v1.2",),
 }
 PILOT = "BF16 pilot"
 
@@ -51,6 +53,8 @@ def model_label(condition: str, data: str | None, study_phase: str | None) -> st
     """One name per trained model, shared by its training and evaluation runs (W&B group key)."""
     if condition == "M0":
         return "M0 · base model"
+    if condition == "EXP906":
+        return "EXP906 · asg-v1.2"
     if condition not in TABLEAU or not data:
         return None
     return f"{condition} · {data}" + (f" · {PILOT}" if study_phase == "pilot" else "")

@@ -60,7 +60,7 @@ def test_forbidden_page_and_unseen_concept(pair):
 
 
 def test_language_pair_particle_and_length_failures(pair):
-    pair["answer_preserved_ko"] = "VectorC은 " + "말 " * 32 + "끝."
+    pair["answer_preserved_ko"] = "VectorC은 " + "말 " * 39 + "끝."
     pair["answer_translated_ko"] = "길이 표현은 첫째다. 둘째다. 셋째다."
     assert {"answer_pair_similarity", "particle_rule", "answer_term_mismatch"} <= {
         failure["code"] for failure in run_check(pair)["failures"]
@@ -69,7 +69,7 @@ def test_language_pair_particle_and_length_failures(pair):
         failure["field"]
         for failure in run_check(pair)["failures"]
         if failure["code"] == "answer_length"
-    } == {"answer_translated_ko", "answer_preserved_ko"}
+    } == {"answer_preserved_ko"}
 
 
 def test_exact_and_near_duplicate_questions(pair):

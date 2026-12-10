@@ -11,7 +11,7 @@ Training data for this setting is scarce.
 The knowledge itself is mostly written in English, and the available domain material, such as lecture slides, is terse, redundant, and partly image-only.
 
 We study this \emph{resource-constrained, domain-specific} setting with a concrete task: answering short Korean questions about the content of a university NLP course with \texttt{Qwen2.5-1.5B-Instruct}.
-Answers must be one or two Korean sentences of at most 30 words, generated greedily, and are judged for accuracy, relevance and constraint compliance without a reference answer.
+In the preliminary experiments, answers were generated greedily under the original short-answer format. Subsequent research runs use a maximum of 40 whitespace-separated Korean word units.
 
 When building fine-tuning data for such a model, two design choices are made almost by default, and their effects are rarely isolated.
 The first is \emph{where the knowledge comes from}: only the domain material at hand, or that material enriched with knowledge written by a larger teacher model.

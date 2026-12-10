@@ -62,7 +62,7 @@
 | 정확성 | Answer Correctness | 정답 기반 Judge(정답 1, 부분 0.5) 평균, 엄격 정확도, 루브릭 accuracy |
 | 강건성 | Paraphrase Accuracy | 같은 개념의 다른 표현 문항(평가셋 `variant_group`, 표기 형태 ko/en/abbr/mixed) 정확도와 그 최저값 |
 | 일반화 | Unseen Concept Accuracy | test_unseen(학습에서 제외한 25개념) 정확도 — 최종 평가에서만 |
-| 제약 충족 | Constraint Satisfaction | 1~2문장·30어절 동시 충족률, 루브릭 constraints |
+| 제약 충족 | Constraint Satisfaction | 40어절 이하 준수율, 루브릭 constraints |
 | 데이터 | Coverage, Diversity | 학습 데이터가 다루는 CKU 개념 수, 개념×유형 엔트로피(진단용 NovelSum[L-7]) |
 | 학습 | Train/Val loss | W&B 실시간 |
 | 비용 | Training time, GPU hours, Judge 호출 수 | run config |

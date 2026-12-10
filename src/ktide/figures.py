@@ -3,7 +3,7 @@
 Reads runs/main/M*/<run>/eval_metrics.json (and training/train_log.json) and draws:
   1_rates.png      rate metrics (0-1) on the during_development split, one dot per run
   2_rubric.png     professor-rubric scores (1-5), same split (separate chart: different scale)
-  3_slices.png     term preservation by term form, 30-word limit by domain (all generated answers)
+  3_slices.png     term preservation by term form, Word limit by domain (all generated answers)
   4_paired.png     per-item change of the reference verdict vs M0 (better / same / worse)
   5_training.png   training and validation loss per trained run
 Every run with an eval_metrics.json is included, so new conditions appear on re-run.
@@ -29,7 +29,7 @@ SURFACE, INK, INK2, GRID = "#fcfcfb", "#0b0b0b", "#52514e", "#e4e3df"
 RATES = [
     ("Reference accuracy", "reference", "accuracy"),
     ("Reference score (partial = 0.5)", "reference", "score"),
-    ("30-word limit", "rules", "word_limit"),
+    ("Word limit", "rules", "word_limit"),
     ("1-2 sentences", "rules", "sentence_limit"),
     ("English term preservation", "rules", "term_preservation"),
     ("Polite register", "rules", "polite_rate"),
@@ -220,7 +220,7 @@ def draw(root: Path, out: Path) -> list[Path]:
         (0, 1),
         lambda v: f"{v:.2f}",
     )
-    style(axes[1], "30-word limit by domain")
+    style(axes[1], "Word limit by domain")
     axes[1].legend(
         frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1, 1), labelcolor=INK2
     )

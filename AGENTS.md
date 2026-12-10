@@ -9,8 +9,9 @@
   `Qwen/Qwen2.5-1.5B-Instruct` SFT 모델의 성능을 높인다.
 - 목표 2: 성능 개선 방법을 정량적으로 검증하여 ACL 형식 논문으로 작성한다.
 - K-TIDE는 모델 구조가 아니라 데이터 구축 및 Fine-tuning 방법론의 이름이다.
-- 답변 조건: 한국어, 1~2문장, 공백 기준 30어절 이내, 최종 답만 출력.
+- 답변 조건: 한국어, 공백 기준 40어절 이하, 최종 답만 출력.
   NLP, SFT, Tokenizer, LoRA, Embedding 등 지정된 전문 용어는 영어 원어를 유지한다.
+- 이 기준은 자체 학습·추론·평가에 적용한다. 교수님 원본 노트북과 과거 결과는 당시 조건의 기록이다.
 
 ## 2. 현재 단계
 
@@ -18,7 +19,7 @@
   M0~M2 LoRA, 과제 모델 A1(`docs/progress/assignment_training_data-v1.md`), Judge 채점기·오차 범위, W&B 뷰.
 - 진행 중(2026-12-07 사용자 결정): **데이터 확장 + DistilQwen2.5식 학습.** (A2/A3는 하이퍼파라미터만 따름. 2026-12-08부터 교사 재작성 실험: `docs/research/rewrite_experiment.md`)
   1단계(지식) = 공개 ML/NLP QA를 재작성 없이 그대로 학습(`ktide.train_data.stage1_pool`, 약 20K),
-  2단계(형식) = 과제 QA로 한국어 1~2문장 형식 복원. Full fine-tuning과 LoRA를 같은 데이터로 비교한다.
+  2단계(형식) = 과제 QA로 한국어 40어절 이하 형식 복원. Full fine-tuning과 LoRA를 같은 데이터로 비교한다.
   추론 시 반복 샘플링은 교수님 노트북(단일 greedy)에서 불가하므로, 쓴다면 학습 데이터 구축 단계에서만 쓴다.
 - 공개 데이터는 라이선스가 학습·모델 공개를 허용하는 것만 쓰고(`docs/research/dataset_audit.md`), 출처를 행마다 남긴다.
   새 데이터 원천 추가, 규모 확대(예: 100K), 대량 합성 생성은 사용자 승인 후에 한다.
@@ -63,7 +64,7 @@
 ## 4. 연구 무결성
 
 - 실행하지 않은 결과, 수치, 그래프를 만들어 내지 않는다. 가설을 사실처럼 쓰지 않는다.
-- 생성된 답변을 수정하거나 요약하지 않는다. 30어절을 넘거나 실패한 답변도 지우지 않고 기록한다.
+- 생성된 답변을 수정하거나 요약하지 않는다. 어절 기준을 넘거나 실패한 답변도 지우지 않고 기록한다.
 - `runs/` 아래의 기존 실행 결과를 덮어쓰지 않는다(새 run 디렉터리를 만든다).
 - 논문 인용은 원문을 직접 확인한 것만 사용한다. 확인하지 않은 항목은 미검증으로 표시한다.
 - PDF의 이미지, 수식, 다이어그램에서 확인되지 않은 내용을 추측해서 지식으로 저장하지 않는다.
@@ -128,7 +129,7 @@ src/ktide/
   generate.py                교수님 load_model/answer_questions로 답변 생성, run 저장
   ingest.py                  외부(Colab) 출력을 run으로 등록
   judge.py                   Evaluation A: 교수님 Judge Prompt 채점
-  metrics.py                 Evaluation B: 30어절, 문장 수, 언어 혼용 등 규칙 기반 지표
+  metrics.py                 Evaluation B: 40어절, 문장 수, 언어 혼용 등 규칙 기반 지표
   artifacts.py               run 디렉터리, 스키마, 환경 정보
   check_generation_config.py 실제 적용되는 디코딩 설정 점검
 docs/decisions/              결정 기록(ADR)

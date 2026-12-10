@@ -21,9 +21,10 @@ def test_sentence_count_newlines_split():
 
 
 def test_answer_metrics_limits():
-    m = answer_metrics(" ".join(["단어"] * 31) + ".", n_tokens=40, max_new_tokens=128)
-    assert m["word_count"] == 31 and not m["within_word_limit"]
-    assert m["within_sentence_limit"] and not m["max_tokens_reached"]
+    for length, within_limit in ((30, True), (31, True), (40, True), (41, False)):
+        m = answer_metrics(" ".join(["단어"] * length) + ".", n_tokens=40, max_new_tokens=128)
+        assert m["word_count"] == length and m["within_word_limit"] == within_limit
+        assert m["within_sentence_limit"] and not m["max_tokens_reached"]
 
 
 def test_han_detection_and_aggregate():

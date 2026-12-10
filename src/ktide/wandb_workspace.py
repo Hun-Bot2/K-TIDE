@@ -64,7 +64,7 @@ def plan() -> list[tuple[str, list[dict]]]:
                 bar("Judge total (1-5)", [m("rubric", "total")]),
                 bar("Strict accuracy (correct only)", [m("reference", "accuracy")]),
                 bar("English term preservation", [m("rules", "term_preservation")]),
-                bar("Both length limits (30 words, 1-2 sentences)", [m("rules", "both_limits")]),
+                bar("Both length limits", [m("rules", "both_limits")]),
                 scatter(
                     "Knowledge vs terminology",
                     m("rules", "term_preservation"),
@@ -99,7 +99,7 @@ def plan() -> list[tuple[str, list[dict]]]:
         (
             f"3. Instruction following ({SPLIT})",
             [
-                bar("30-word limit", [m("rules", "word_limit")]),
+                bar("Word limit", [m("rules", "word_limit")]),
                 bar("1-2 sentences", [m("rules", "sentence_limit")]),
                 bar("Both length limits", [m("rules", "both_limits")]),
                 bar("Judge: constraints (1-5)", [m("rubric", "constraints")]),

@@ -25,7 +25,7 @@ from pathlib import Path
 
 from ktide.evalset.score import load_eval
 from ktide.judge import call_codex, extract_json_array
-from ktide.metrics import sentence_count, word_count
+from ktide.metrics import WORD_LIMIT, word_count
 from ktide.professor import REPO_ROOT, load_professor_notebook
 
 PRIVATE = REPO_ROOT / "data_private"
@@ -249,9 +249,9 @@ def main(argv=None) -> int:
         out = []
         if not q.endswith("?"):
             out.append("질문은 물음표로 끝나는 한 문장")
-        w, s = word_count(a), sentence_count(a)
-        if not (8 <= w <= 30) or s > 2:
-            out.append(f"답은 1~2문장 12~22어절(현재 {w}어절 {s}문장)")
+        w = word_count(a)
+        if not 1 <= w <= WORD_LIMIT:
+            out.append(f"답은 {WORD_LIMIT}어절 이하(현재 {w}어절)")
         if re.search(r"(니다|요)\.?$", a.strip()):
             out.append('답은 평서형 "~다"로 끝낼 것')
         g = tri(q)

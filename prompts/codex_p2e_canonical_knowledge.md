@@ -53,7 +53,7 @@ P2d-0 검증에서 남은 항목을 먼저 정리한다.
 
 | 필드 | 내용 |
 |---|---|
-| `core_answer_ko` | "X란 무엇인가?"에 대한 모범 답. **한국어 1~2문장, 공백 기준 30어절 이내**, 핵심만. |
+| `core_answer_ko` | "X란 무엇인가?"에 대한 모범 답. **한국어 공백 기준 40어절 이하**, 핵심만. |
 | `definition_ko` | 정확한 정의(2~3문장). |
 | `mechanism_ko` | 동작 원리 또는 계산 방식. 해당 없으면 null. |
 | `purpose_ko` | 왜 쓰는지, 무엇을 해결하는지. |
@@ -79,7 +79,7 @@ P2d-0 검증에서 남은 항목을 먼저 정리한다.
 - **용어 정책:** 설명은 한국어로 쓰고, 지정 전문 용어(NLP, SFT, Tokenizer, LoRA, Embedding, Transformer, Attention 등)는
   영어 원어를 유지한다. 불필요한 영어 단어를 늘리지 않는다.
 - **`core_answer_ko`는 학습·평가의 기준 답이 된다.** 정확성을 우선하고, 질문의 핵심에 직접 답하며, 인사말·서론을 넣지 않는다.
-  30어절 제한은 `ktide.metrics.word_count`로 확인한다.
+  40어절 상한은 `ktide.metrics.word_count`로 확인한다.
 - 교수님 공개 질문 11개의 표현이나 저장된 답변을 예시로 쓰거나 복사하지 않는다.
 
 ## 산출물
@@ -103,7 +103,7 @@ P2d-0 검증에서 남은 항목을 먼저 정리한다.
 - `tests/`에 검사를 추가한다:
   - 모든 `concept_map` 개념에 CKU가 정확히 하나 있음
   - 필수 필드 존재, `provenance == "llm_teacher"`
-  - `core_answer_ko`가 30어절 이내이고 1~2문장(`ktide.metrics`의 함수 사용)
+  - `core_answer_ko`가 공백 기준 40어절 이하(`ktide.metrics`의 함수 사용)
   - `sources.lecture`의 페이지가 `corpus_v2`에 있음
   - `basis`에 `external_reference`가 있으면 `sources.external`이 비어 있지 않음
 - `docs/progress/P2e_canonical_knowledge.md`에 **집계 수치만** 쓴다: 개념 수(영역별), 새로 추가한 개념 수,

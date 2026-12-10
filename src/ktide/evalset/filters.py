@@ -17,7 +17,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from ktide.metrics import sentence_count, word_count
+from ktide.metrics import WORD_LIMIT, word_count
 from ktide.professor import REPO_ROOT
 
 EVAL = REPO_ROOT / "data_private" / "evalset"
@@ -98,8 +98,7 @@ def main(argv=None) -> Path:
         checks["unique_id"] = it.get("item_id") not in seen_ids
         seen_ids.add(it.get("item_id"))
         ref = it.get("reference_answer_ko", "")
-        checks["ref_words"] = 0 < word_count(ref) <= 30
-        checks["ref_sentences"] = 1 <= sentence_count(ref) <= 2
+        checks["ref_words"] = 0 < word_count(ref) <= WORD_LIMIT
         checks["korean"] = bool(HANGUL.search(it.get("question_ko", ""))) and bool(
             HANGUL.search(ref)
         )

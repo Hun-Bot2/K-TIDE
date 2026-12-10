@@ -24,6 +24,14 @@ def test_constants_match_assignment_requirements():
     assert "Accuracy" in nb.eval_system_prompt
 
 
+def test_research_prompts_apply_only_the_word_limit():
+    nb = load_professor_notebook()
+    for prompt in (nb.research_system_prompt, nb.research_eval_system_prompt):
+        assert "40어절" in prompt
+        assert "1~2문장" not in prompt
+    assert "30어절" in nb.system_prompt
+
+
 def test_answer_questions_is_the_notebook_function_verbatim():
     nb = load_professor_notebook()
     raw = json.loads(nb.path.read_text(encoding="utf-8"))

@@ -70,7 +70,7 @@ CKU v2에서 한국어 용어를 영어 원어로 바꾸면서 조사가 기계�
   - `particle_rules.json`에 등록된 용어 뒤의 조사가 규칙과 일치
   - `difference_note`에 템플릿 문장이 없음
   - 이미지 판독 대상 270쪽이 모두 `visual_terms.jsonl`에 있음
-  - `core_answer_ko` 30어절 이내 1~2문장
+  - `core_answer_ko` 공백 기준 40어절 이하
 - `docs/progress/P2e_canonical_knowledge.md`에 v2.1 집계를 추가한다(집계 수치만):
   조사 교정 건수(필드별), 정리한 차이 설명 수, 이미지 판독 페이지 수·신뢰도 분포, 새 개념 수, 근거가 보강된 개념 수.
 
