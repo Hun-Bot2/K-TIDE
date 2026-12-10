@@ -4,7 +4,80 @@
 명령은 위에서부터 순서대로 복사해 실행한다. 코드와 노트북은 GitHub에서 clone하고, 비공개 번들과 결과는
 Hugging Face dataset repo `HunBot/K-TIDE-Dataset`을 거친다.
 
-## 지식 주입 진단 (diag v1)
+## Full FT 확인 실험과 제출 후보 (fullft v2)
+
+노트북 `notebooks/2026-12-10/fullft_v2.ipynb`. diag v1에서 가장 좋았던 Full FT 2e-5 × 6 epoch(F2)을 다시 학습해 제출 후보로 만들고,
+seed 재현성(7, 13)과 LR·epoch 비교(1e-5×6, 2e-5×3, 2e-5×10)를 같은 실행에서 돌린다. 분할 seed는 42로 고정한다.
+
+설정마다 제출 형식 ZIP을 만들어 검증하고(교수님 `unpack_model`, greedy, 원본 파일 바이트 일치, 용량),
+그 모델로 평가 문항 540개(Dev, test_seen, test_unseen, Gold)에 답한다.
+모델 ZIP(약 3GB)은 `results/fullft_v2/models/`에, 결과 ZIP은 `results/fullft_v2/`에 올린다. Judge 호출은 없다.
+
+Pod 설정은 diag v1과 같다(48GB급 GPU, PyTorch 템플릿, Container Disk 60GB 이상, Secrets의 `HF_TOKEN` 쓰기 권한).
+`HF_TOKEN`이 없으면 모델 ZIP을 올리지 못하고 Container Disk에만 남는다(설정당 약 3GB).
+
+### 1. Jupyter Lab 터미널에서 clone 또는 pull
+
+```bash
+cd /root
+[ -d K-TIDE/.git ] || git clone https://github.com/Hun-Bot2/K-TIDE.git
+cd /root/K-TIDE && git pull --ff-only
+git log --oneline -1
+nvidia-smi
+echo "HF_TOKEN ${HF_TOKEN:+set}"
+df -h /root
+```
+
+### 2. tmux 안에서 실행
+
+```bash
+apt-get update && apt-get install -y tmux
+tmux new-session -A -s ktide
+```
+
+```bash
+(
+  set -eo pipefail
+  cd /root/K-TIDE
+  export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0
+  jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+    --output fullft_v2_executed --output-dir /root \
+    notebooks/2026-12-10/fullft_v2.ipynb \
+    2>&1 | tee -a /root/fullft_v2_run.log
+)
+```
+
+- 첫 설정 F2_s42가 끝나면 로그에 `uploaded model: results/fullft_v2/models/F2_s42_<sha>.zip`이 나온다. 여기까지 확인하면 제출 후보가 확보된 것이다.
+- 실패하면 `tail -n 80 /root/fullft_v2_run.log` 결과를 확인한다. 다시 실행해도 같은 명령을 쓰며, 끝난 설정은 건너뛴다.
+
+진행 상황 확인(다른 터미널):
+
+```bash
+ls /root/ktide-fullft-v2/*/done.json
+grep -E "uploaded|완료" /root/fullft_v2_run.log
+```
+
+예상 시간은 A40에서 약 1.5시간이다(diag v1 실측에서 추정, 미검증).
+로그 끝에 `uploaded: results/fullft_v2/ktide_fullft_v2_<시각>.zip`이 나오면 끝난 것이다. 이 줄을 확인한 뒤 Pod를 종료한다.
+
+### 3. Mac으로 결과 가져오기
+
+```bash
+(
+  set -e
+  cd /Users/jeonghun/K-TIDE
+  printf 'uploaded: 줄의 results/fullft_v2/…zip 경로: '
+  IFS= read -r archive
+  zip=$(uv run python -c "import sys; from huggingface_hub import hf_hub_download; print(hf_hub_download('HunBot/K-TIDE-Dataset', sys.argv[1], repo_type='dataset'))" "$archive")
+  dest=data_private/research/fullft_v2/$(basename "$archive" .zip)
+  mkdir -p "$dest"
+  unzip -q -o "$zip" -d "$dest"
+  cat "$dest"/report.md
+  echo "$dest"
+)
+```
+
+## 이전 실행: 지식 주입 진단 (diag v1)
 
 노트북 `notebooks/2026-12-10/diag_knowledge.ipynb` 하나로 세 단계를 실행한다. Judge 호출은 없다.
 
