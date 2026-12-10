@@ -17,11 +17,14 @@ Hugging Face dataset repo `HunBot/K-TIDE-Dataset`을 거친다.
 끝나면 결과 ZIP을 `results/diag_v1/`에 올린다.
 끊긴 뒤 다시 실행하면 `done.json`이 있는 설정은 건너뛴다.
 
+모든 작업은 Container Disk의 `/root`에서 한다. `/workspace` 네트워크 볼륨은 `chmod`를 허용하지 않아 `git clone`이 실패한다.
+Container Disk는 Pod를 종료하면 지워지므로, `uploaded:` 줄로 HF 업로드를 확인한 뒤 종료한다.
+
 ### 1. Pod 설정
 
 - GPU: 48GB급(A6000, L40S, A100 등). 메모리가 40GB 미만이면 Full FT 두 설정(F1, F2)은 건너뛴다.
 - 템플릿: RunPod PyTorch(torch 2.x, Jupyter Lab 포함).
-- Container Disk 50GB 이상, Volume(`/workspace`) 20GB 이상.
+- Container Disk 60GB 이상(기본 모델·임시 병합 모델·Full FT 가중치). Volume은 쓰지 않는다.
 - RunPod Secrets의 `HF_TOKEN`(쓰기 권한)을 환경변수로 연결한다. 없으면 결과 업로드만 건너뛴다.
 
 ### 2. Jupyter Lab 터미널에서 clone
@@ -29,9 +32,9 @@ Hugging Face dataset repo `HunBot/K-TIDE-Dataset`을 거친다.
 Jupyter Lab을 열고 File → New → Terminal에서 실행한다.
 
 ```bash
-cd /workspace
+cd /root
 [ -d K-TIDE/.git ] || git clone https://github.com/Hun-Bot2/K-TIDE.git
-cd K-TIDE && git pull --ff-only
+cd /root/K-TIDE && git pull --ff-only
 git log --oneline -1
 nvidia-smi
 echo "HF_TOKEN ${HF_TOKEN:+set}"
@@ -51,26 +54,26 @@ tmux 안에서:
 ```bash
 (
   set -eo pipefail
-  cd /workspace/K-TIDE
-  export HF_HOME=/workspace/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0
+  cd /root/K-TIDE
+  export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0
   jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
-    --output diag_knowledge_executed --output-dir /workspace \
+    --output diag_knowledge_executed --output-dir /root \
     notebooks/2026-12-10/diag_knowledge.ipynb \
-    2>&1 | tee -a /workspace/diag_run.log
+    2>&1 | tee -a /root/diag_run.log
 )
 ```
 
 - 분리는 `Ctrl-b`를 누른 뒤 `d`, 재접속은 `tmux attach-session -t ktide`.
-- 처음 M0이 끝날 때까지 지켜본다. 실패하면 `tail -n 80 /workspace/diag_run.log` 결과를 확인한다.
-- 다시 실행할 때도 같은 명령을 쓴다. 결과 폴더 `/workspace/ktide-diag-v1`은 유지된다.
+- 처음 M0이 끝날 때까지 지켜본다. 실패하면 `tail -n 80 /root/diag_run.log` 결과를 확인한다.
+- 다시 실행할 때도 같은 명령을 쓴다. 결과 폴더 `/root/ktide-diag-v1`은 Pod를 종료하기 전까지 유지된다.
 - tmux 없이 Jupyter Lab에서 노트북을 열고 Run All로 실행해도 된다. 이때 탭을 닫으면 셀 출력은 보이지 않지만 커널과 결과 파일은 유지된다.
 
 진행 상황 확인(다른 터미널):
 
 ```bash
-ls /workspace/ktide-diag-v1/*/done.json
-tail -n 20 /workspace/diag_run.log
-cat /workspace/ktide-diag-v1/report.md
+ls /root/ktide-diag-v1/*/done.json
+tail -n 20 /root/diag_run.log
+cat /root/ktide-diag-v1/report.md
 ```
 
 예상 시간은 48GB급 GPU에서 1–1.5시간이다(T4 실측에서 추정, 미검증).
