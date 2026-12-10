@@ -29,7 +29,7 @@ def test_gold_split_scored_alone(tmp_path, monkeypatch):
     ]
     (tmp_path / "predictions.json").write_text(json.dumps(preds), encoding="utf-8")
     (tmp_path / "eval_metrics.json").write_text('{"dev": "kept"}', encoding="utf-8")
-    monkeypatch.setattr(score, "load_eval", items)
+    monkeypatch.setattr(score, "load_eval", lambda *a: items())
     monkeypatch.setattr(score, "call_codex", fake_codex)
     monkeypatch.setattr(
         score, "load_professor_notebook", lambda: types.SimpleNamespace(eval_system_prompt="P")
@@ -41,3 +41,17 @@ def test_gold_split_scored_alone(tmp_path, monkeypatch):
     assert m["meta"]["n_items"] == 1 and m["meta"]["n_judged"] == 1
     assert m["reference"]["accuracy"]["split"]["gold_qa"]["mean"] == 1.0
     assert m["rubric"]["total"]["split"]["gold_qa"]["n"] == 1
+
+
+def test_key_point_override(tmp_path, monkeypatch):
+    rows = [{"item_id": "dev-1", "question_ko": "q", "key_points_ko": ["a", "b"]}]
+    (tmp_path / "reviewed_v1.jsonl").write_text(
+        "\n".join(json.dumps(r) for r in rows), encoding="utf-8"
+    )
+    (tmp_path / "key_points_v1_1.jsonl").write_text(
+        json.dumps({"item_id": "dev-1", "key_points_ko": ["a 또는 b"]}), encoding="utf-8"
+    )
+    monkeypatch.setattr(score, "EVAL", tmp_path)
+    monkeypatch.setattr(score, "GOLD_QA", tmp_path / "none.jsonl")
+    assert score.load_eval("v1")["dev-1"]["key_points_ko"] == ["a", "b"]
+    assert score.load_eval("v1_1")["dev-1"]["key_points_ko"] == ["a 또는 b"]

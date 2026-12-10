@@ -54,6 +54,7 @@ REF_PROMPT = """당신은 자연어 처리(NLP) 및 기계학습 과목의 채�
 - partial: 핵심 요소 일부만 맞거나, 맞는 내용에 사소한 오류·누락이 있다.
 - incorrect: 핵심을 틀리거나, 질문과 다른 답이거나, 사실 오류가 핵심에 있다. 용어를 다른 분야의 뜻으로 해석한 경우도 incorrect.
 
+질문이 "한 가지"를 묻고 핵심 요소가 "또는"으로 나뉘어 있으면, 그중 하나를 정확히 설명해도 correct입니다.
 계산 문항은 최종 값이 맞아야 correct입니다. 길이 제약은 판정에 반영하지 마세요(따로 측정합니다).
 
 출력은 마크다운 없이 순수 JSON 배열만:
@@ -71,7 +72,10 @@ def read_jsonl(p: Path) -> list:
     )
 
 
-def load_eval() -> dict:
+KEY_POINTS_VERSION = "v1_1"  # v1 = key points as reviewed; v1_1 adds key_points_v1_1.jsonl
+
+
+def load_eval(key_points_version: str = KEY_POINTS_VERSION) -> dict:
     items = {r["item_id"]: r for r in read_jsonl(EVAL / "reviewed_v1.jsonl")}
     for h in read_jsonl(EVAL / "human_v1.jsonl"):
         h.setdefault("domain", None)
@@ -79,6 +83,11 @@ def load_eval() -> dict:
         h.setdefault("term_form", None)
         items[h["item_id"]] = h
     items.update(gold_items(read_jsonl(GOLD_QA)))
+    if key_points_version != "v1":
+        # "한 가지" items: separate limitations become alternatives (OR), not all required
+        for o in read_jsonl(EVAL / f"key_points_{key_points_version}.jsonl"):
+            if o["item_id"] in items:
+                items[o["item_id"]] = {**items[o["item_id"]], "key_points_ko": o["key_points_ko"]}
     return items
 
 
@@ -240,6 +249,12 @@ def main(argv=None):
         help="LLM-judge only this split (e.g. during_development); rule metrics cover all items",
     )
     ap.add_argument(
+        "--key-points",
+        default=KEY_POINTS_VERSION,
+        help="key point version; v1 reproduces earlier scores (results are written under a "
+        "different file name for each version, so earlier results are never overwritten)",
+    )
+    ap.add_argument(
         "--rules-only", action="store_true", help="rule-based metrics only (no LLM judge calls)"
     )
     args = ap.parse_args(argv)
@@ -247,7 +262,7 @@ def main(argv=None):
     WORKERS = args.workers
 
     run = args.run_dir
-    items = load_eval()
+    items = load_eval(args.key_points)
     preds = json.loads((run / "predictions.json").read_text(encoding="utf-8"))
     rows = [
         {"item_id": p["question_id"], "question": p["question"], "answer": p["answer"]}
@@ -267,6 +282,7 @@ def main(argv=None):
     if split and not judge_rows:
         raise SystemExit(f"no items in split {split!r}")
     suffix = f"_{split}" if split else ""
+    kp = "" if args.key_points == "v1" else f"_kp{args.key_points}"
     nb = load_professor_notebook()
     config_path = run / "config.json"
     config = json.loads(config_path.read_text(encoding="utf-8")) if config_path.exists() else {}
@@ -279,6 +295,7 @@ def main(argv=None):
         "batch": args.batch,
         "n_items": len(rows),
         "judge_split": split,
+        "key_points": args.key_points,
         "word_limit_eojeol": WORD_LIMIT,
         "n_judged": len(judge_rows) if not (args.skip_rubric and args.skip_ref) else 0,
     }
@@ -292,7 +309,7 @@ def main(argv=None):
                 lambda rows: rubric_pass(rows, rubric_prompt, args.batch, args.model, args.reasoning),
             ))
         if not args.skip_ref:
-            path = run / f"eval_ref{suffix}_r{k}.json"
+            path = run / f"eval_ref{suffix}{kp}_r{k}.json"
             ref_runs.append(resume_pass(
                 path, judge_rows,
                 lambda rows: ref_pass(rows, items, args.batch, args.model, args.reasoning),
@@ -405,7 +422,7 @@ def main(argv=None):
             for (section, key), fn in value_fns.items()
         },
     }
-    out_name = f"eval_metrics_{GOLD_SPLIT}.json" if split == GOLD_SPLIT else "eval_metrics.json"
+    out_name = f"eval_metrics_{GOLD_SPLIT}.json" if split == GOLD_SPLIT else f"eval_metrics{kp}.json"
     (run / out_name).write_text(json.dumps(metrics, ensure_ascii=False, indent=1), encoding="utf-8")
     summary = {
         "rubric_total": metrics.get("rubric", {}).get("total", {}).get("split"),
