@@ -118,3 +118,22 @@ def test_collect_reads_config_folder(tmp_path):
     assert row["train_loss_end"] == 2.0 and row["val_loss_curve"] == [1.6]
     assert row["answers"]["gold"]["chrf"] == 100.0
     assert "1.500" in type_table([row], "gold")
+
+
+def test_split_seed_is_separate_from_training_seed():
+    from ktide.train.sft import parse
+
+    base = ["--qa", "x.jsonl", "--variant", "preserved", "--condition", "C", "--out", "o"]
+    assert parse(base + ["--seed", "7", "--split-seed", "42"]).split_seed == 42
+    assert parse(base + ["--seed", "7"]).split_seed is None  # falls back to --seed
+    a, b = split_rows(rows(906), 0.05, 42), split_rows(rows(906), 0.05, 7)
+    assert a[1] != b[1]  # a different seed would change the validation rows
+
+
+def test_export_accepts_full_model_folder():
+    import pytest
+
+    from ktide.train.export import main
+
+    with pytest.raises(SystemExit):  # --adapter and --model are exclusive
+        main(["--adapter", "a", "--model", "m", "--out", "o"])

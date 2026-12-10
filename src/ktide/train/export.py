@@ -15,6 +15,7 @@ model folder, no ZIP or checks): used to turn a stage-1 LoRA run into the stage-
 Usage:
     python -m ktide.train.export --adapter outputs/M1/adapter --out outputs/M1/package [--name qwen25_sft_model]
     python -m ktide.train.export --adapter outputs/S1/adapter --out outputs/S1 --name model --model-only
+    python -m ktide.train.export --model outputs/F2/model --out outputs/F2/package   # full FT
 """
 
 from __future__ import annotations
@@ -46,7 +47,11 @@ def sha256(p: Path) -> str:
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("--adapter", type=Path, required=True)
+    source = ap.add_mutually_exclusive_group(required=True)
+    source.add_argument("--adapter", type=Path, help="LoRA adapter folder (<run>/adapter)")
+    source.add_argument(
+        "--model", type=Path, help="full fine-tuned FP16 model folder (<run>/model), packaged as is"
+    )
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--name", default="qwen25_sft_model")
     ap.add_argument("--model-only", action="store_true", help="merged model folder only")
@@ -60,18 +65,27 @@ def main(argv=None):
     from ktide.check_generation_config import effective
     from ktide.professor import load_professor_notebook
 
-    cfg = json.loads((args.adapter.parent / "train_config.json").read_text(encoding="utf-8"))
+    trained = args.adapter or args.model
+    cfg = json.loads((trained.parent / "train_config.json").read_text(encoding="utf-8"))
     base_dir = Path(snapshot_download(cfg["base"], revision=cfg["revision"]))
     folder = args.out / args.name
     if folder.exists():
         shutil.rmtree(folder)
     folder.mkdir(parents=True)
 
-    weights_dir = Path(cfg["init_model"]) if cfg.get("init_model") else base_dir
-    model = AutoModelForCausalLM.from_pretrained(weights_dir, dtype=torch.float32)
-    model = PeftModel.from_pretrained(model, args.adapter).merge_and_unload()
-    model = model.to(torch.float16)
-    model.save_pretrained(folder, safe_serialization=True)
+    if args.adapter:
+        weights_dir = Path(cfg["init_model"]) if cfg.get("init_model") else base_dir
+        model = AutoModelForCausalLM.from_pretrained(weights_dir, dtype=torch.float32)
+        model = PeftModel.from_pretrained(model, args.adapter).merge_and_unload()
+        model = model.to(torch.float16)
+        model.save_pretrained(folder, safe_serialization=True)
+    else:  # full FT: ktide.train.sft already saved the FP16 weights; copy them unchanged
+        weights_dir = args.model
+        for f in args.model.iterdir():
+            if f.name == "config.json" or (
+                f.name.startswith("model") and f.suffix in {".safetensors", ".json"}
+            ):
+                shutil.copy2(f, folder / f.name)
     if args.model_only:
         print(json.dumps({"merged_model": str(folder), "weights_from": str(weights_dir)}))
         return

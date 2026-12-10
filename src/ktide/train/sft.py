@@ -98,6 +98,13 @@ def parse(argv=None):
     )
     ap.add_argument("--oversample-factor", type=int, default=1, help="total copies per such row")
     ap.add_argument("--seed", type=int, default=42)
+    ap.add_argument(
+        "--split-seed",
+        type=int,
+        default=None,
+        help="seed of the train/validation split (default: --seed); fix it to vary only the "
+        "training seed",
+    )
     ap.add_argument("--precision", choices=["auto", "fp16", "bf16"], default="auto")
     ap.add_argument("--max-steps", type=int, default=-1, help="smoke test: stop after N steps")
     ap.add_argument("--report-to", choices=["none", "wandb"], default="none")
@@ -264,6 +271,7 @@ def main(argv=None):
     tok = AutoTokenizer.from_pretrained(args.base, revision=revision)
     system_prompt = load_professor_notebook().research_system_prompt
     rows = load_qa(args.qa, args.variant)
+    split_seed = args.seed if args.split_seed is None else args.split_seed
     # same identifier as the W&B data run for this condition (ktide.tracking)
     dataset_version = f"{args.condition}-train@" + sha256_json(
         [[r["question"], r["answer"]] for r in rows]
@@ -274,7 +282,7 @@ def main(argv=None):
         rows,
         args.max_len,
         args.val_ratio,
-        args.seed,
+        split_seed,
         oversample_types=args.oversample_types,
         oversample_factor=args.oversample_factor,
     )
@@ -307,6 +315,7 @@ def main(argv=None):
         },
         "max_len": args.max_len,
         "seed": args.seed,
+        "split_seed": split_seed,
         "precision": precision,
         "oversample": {"types": args.oversample_types, "factor": args.oversample_factor},
         "variant": args.variant,
@@ -438,6 +447,7 @@ def main(argv=None):
         "optim": recipe["optim"],
         "max_len": args.max_len,
         "seed": args.seed,
+        "split_seed": split_seed,
         "precision": precision,
         "gpu": recipe["gpu"],
         "versions": recipe["versions"],
