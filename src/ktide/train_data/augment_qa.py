@@ -156,7 +156,7 @@ class Checker:
         w = word_count(a)
         if not 1 <= w <= WORD_LIMIT:
             out.append(f"답은 {WORD_LIMIT}어절 이하(현재 {w}어절)")
-        if re.search(r"(니다|요)\.?$", a.strip()):
+        if re.search(r"((?<!아)니다|요)\.?$", a.strip()):  # 아니다 is plain form
             out.append('답은 평서형 "~다"로 끝낼 것')
         return out
 

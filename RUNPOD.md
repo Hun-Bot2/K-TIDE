@@ -42,7 +42,7 @@ tmux new-session -A -s ktide
   export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0
   jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
     --output fullft_v2_executed --output-dir /root \
-    notebooks/2026-12-10/fullft_v2.ipynb \
+    notebooks/2026-12-10/fullft_v3_aug.ipynb \
     2>&1 | tee -a /root/fullft_v2_run.log
 )
 ```
