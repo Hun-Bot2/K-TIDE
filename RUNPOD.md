@@ -1,8 +1,107 @@
-# RunPod A4·A5 실행
+# RunPod 실행
+
+자체 학습·추론·평가의 답변 길이 기준은 **공백 기준 40어절 이하**다.
+명령은 위에서부터 순서대로 복사해 실행한다. 코드와 노트북은 GitHub에서 clone하고, 비공개 번들과 결과는
+Hugging Face dataset repo `HunBot/K-TIDE-Dataset`을 거친다.
+
+## 지식 주입 진단 (diag v1)
+
+노트북 `notebooks/2026-12-10/diag_knowledge.ipynb` 하나로 세 단계를 실행한다. Judge 호출은 없다.
+
+1. M0과 L1(EXP906 레시피)을 비교해 학습이 지식을 옮겼는지 확인한다.
+2. LoRA LR·epoch·rank와 Full FT로 학습 강도를 바꿔 본다.
+3. 2단계에서 Dev NLL이 가장 낮은 설정으로 데이터 구성(comparison·relation 3배)을 바꿔 본다.
+
+설정마다 정답 NLL(학습·검증·Dev·Gold)과 Dev·Gold 276문항 greedy 답변을 저장한다.
+노트북은 번들 `ktide_bundle_diag_v1.zip`을 `HunBot/K-TIDE-Dataset`의 `bundles/`에서 받아 SHA-256을 확인하고,
+끝나면 결과 ZIP을 `results/diag_v1/`에 올린다.
+끊긴 뒤 다시 실행하면 `done.json`이 있는 설정은 건너뛴다.
+
+### 1. Pod 설정
+
+- GPU: 48GB급(A6000, L40S, A100 등). 메모리가 40GB 미만이면 Full FT 두 설정(F1, F2)은 건너뛴다.
+- 템플릿: RunPod PyTorch(torch 2.x, Jupyter Lab 포함).
+- Container Disk 50GB 이상, Volume(`/workspace`) 20GB 이상.
+- RunPod Secrets의 `HF_TOKEN`(쓰기 권한)을 환경변수로 연결한다. 없으면 결과 업로드만 건너뛴다.
+
+### 2. Jupyter Lab 터미널에서 clone
+
+Jupyter Lab을 열고 File → New → Terminal에서 실행한다.
+
+```bash
+cd /workspace
+[ -d K-TIDE/.git ] || git clone https://github.com/Hun-Bot2/K-TIDE.git
+cd K-TIDE && git pull --ff-only
+git log --oneline -1
+nvidia-smi
+echo "HF_TOKEN ${HF_TOKEN:+set}"
+```
+
+### 3. 실행
+
+긴 실행이라 tmux 안에서 실행한다. 브라우저를 닫아도 계속 돌고, 출력은 실행된 노트북 파일에 남는다.
+
+```bash
+apt-get update && apt-get install -y tmux
+tmux new-session -A -s ktide
+```
+
+tmux 안에서:
+
+```bash
+(
+  set -eo pipefail
+  cd /workspace/K-TIDE
+  export HF_HOME=/workspace/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0
+  jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+    --output diag_knowledge_executed --output-dir /workspace \
+    notebooks/2026-12-10/diag_knowledge.ipynb \
+    2>&1 | tee -a /workspace/diag_run.log
+)
+```
+
+- 분리는 `Ctrl-b`를 누른 뒤 `d`, 재접속은 `tmux attach-session -t ktide`.
+- 처음 M0이 끝날 때까지 지켜본다. 실패하면 `tail -n 80 /workspace/diag_run.log` 결과를 확인한다.
+- 다시 실행할 때도 같은 명령을 쓴다. 결과 폴더 `/workspace/ktide-diag-v1`은 유지된다.
+- tmux 없이 Jupyter Lab에서 노트북을 열고 Run All로 실행해도 된다. 이때 탭을 닫으면 셀 출력은 보이지 않지만 커널과 결과 파일은 유지된다.
+
+진행 상황 확인(다른 터미널):
+
+```bash
+ls /workspace/ktide-diag-v1/*/done.json
+tail -n 20 /workspace/diag_run.log
+cat /workspace/ktide-diag-v1/report.md
+```
+
+예상 시간은 48GB급 GPU에서 1–1.5시간이다(T4 실측에서 추정, 미검증).
+로그 끝에 `uploaded: results/diag_v1/ktide_diag_v1_<시각>.zip` 줄이 나오면 끝난 것이다. 이 줄을 확인한 뒤 Pod를 종료한다.
+
+### 4. Mac으로 결과 가져오기
+
+결과는 비공개 범위다. `data_private/` 아래에만 둔다. 저장소 루트에서 실행하고, 물으면 `uploaded:` 줄의 경로를 붙여 넣는다.
+
+```bash
+(
+  set -e
+  cd /Users/jeonghun/K-TIDE
+  printf 'uploaded: 줄의 results/diag_v1/…zip 경로: '
+  IFS= read -r archive
+  zip=$(uv run python -c "import sys; from huggingface_hub import hf_hub_download; print(hf_hub_download('HunBot/K-TIDE-Dataset', sys.argv[1], repo_type='dataset'))" "$archive")
+  dest=data_private/research/diag_v1/$(basename "$archive" .zip)
+  mkdir -p "$dest"
+  unzip -q -o "$zip" -d "$dest"
+  cat "$dest"/report.md
+  echo "$dest"
+)
+```
+
+Judge 채점은 결과표를 보고 상위 설정만 고른 다음 진행한다.
+
+## 이전 실행: A4·A5
 
 자체 학습·추론·평가의 답변 길이 기준은 **공백 기준 40어절 이하**다.
 
-## 1. Pod 설정
+### 1. Pod 설정
 
 48GB급 GPU와 Container Disk 100GB를 사용한다. RunPod Secrets에 `HF_TOKEN`과 `WANDB_API_KEY`를 설정한다.
 
@@ -54,9 +153,9 @@ PY
 )
 ```
 
-## 2. tmux에서 학습
+### 2. tmux에서 학습
 
-### 2-1. Smoke
+#### 2-1. Smoke
 
 ```bash
 (
@@ -76,7 +175,7 @@ PY
 )
 ```
 
-### 2-2. Full
+#### 2-2. Full
 
 A4와 A5 smoke가 모두 성공한 뒤 tmux에서 실행한다.
 
@@ -104,7 +203,7 @@ A4와 A5 smoke가 모두 성공한 뒤 tmux에서 실행한다.
 tmux attach-session -t ktide
 ```
 
-## 3. Mac에서 결과 가져오기·채점
+### 3. Mac에서 결과 가져오기·채점
 
 ```bash
 (
@@ -121,7 +220,7 @@ tmux attach-session -t ktide
 )
 ```
 
-### 이미 가져온 A4·A5 결과 채점
+#### 이미 가져온 A4·A5 결과 채점
 
 저장소 루트에서 실행한다.
 
