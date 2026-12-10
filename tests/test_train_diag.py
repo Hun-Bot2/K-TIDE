@@ -137,3 +137,17 @@ def test_export_accepts_full_model_folder():
 
     with pytest.raises(SystemExit):  # --adapter and --model are exclusive
         main(["--adapter", "a", "--model", "m", "--out", "o"])
+
+
+def test_extra_rows_skip_validation_sources():
+    from ktide.train.data import add_extra
+
+    train, val = split_rows(rows(100), 0.05, 42)
+    extra = [
+        {"id": "aug-1", "source_qa_id": val[0]["id"], "question": "q", "answer": "a"},
+        {"id": "aug-2", "source_qa_id": train[0]["id"], "question": "q", "answer": "a"},
+        {"id": "aug-3", "source_qa_id": None, "question": "q", "answer": "a"},
+    ]
+    out, dropped = add_extra(train, val, extra)
+    assert dropped == 1 and len(out) == len(train) + 2
+    assert all(r.get("source_qa_id") != val[0]["id"] for r in out)

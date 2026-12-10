@@ -97,6 +97,14 @@ def parse(argv=None):
         help="question_type values whose training rows are repeated (validation rows unchanged)",
     )
     ap.add_argument("--oversample-factor", type=int, default=1, help="total copies per such row")
+    ap.add_argument(
+        "--extra-train",
+        type=Path,
+        nargs="*",
+        default=[],
+        help="augmentation QA added to the training split only; rows whose source_qa_id is a "
+        "validation row are dropped",
+    )
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument(
         "--split-seed",
@@ -272,10 +280,12 @@ def main(argv=None):
     system_prompt = load_professor_notebook().research_system_prompt
     rows = load_qa(args.qa, args.variant)
     split_seed = args.seed if args.split_seed is None else args.split_seed
+    extra_rows = load_qa(args.extra_train, args.variant) if args.extra_train else []
     # same identifier as the W&B data run for this condition (ktide.tracking)
     dataset_version = f"{args.condition}-train@" + sha256_json(
-        [[r["question"], r["answer"]] for r in rows]
+        [[r["question"], r["answer"]] for r in rows + extra_rows]
     )
+    extra_stats: dict = {}
     train, val = build(
         tok,
         system_prompt,
@@ -285,6 +295,8 @@ def main(argv=None):
         split_seed,
         oversample_types=args.oversample_types,
         oversample_factor=args.oversample_factor,
+        extra_rows=extra_rows,
+        stats=extra_stats,
     )
     manifest = (
         json.loads(args.bundle_manifest.read_text()) if args.bundle_manifest.is_file() else {}
@@ -456,6 +468,11 @@ def main(argv=None):
         "tokenizer_revision": revision,
         "data_label": args.data_label,
         "oversample": recipe["oversample"],
+        "extra_train": {
+            "files": [str(p) for p in args.extra_train],
+            "rows": len(extra_rows),
+            **extra_stats,
+        },
         "trainable_params": trainable,
         "total_params": total,
         "system_prompt": "research prompt (40 whitespace-separated word units)",

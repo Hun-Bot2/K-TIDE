@@ -38,6 +38,7 @@ def load_qa(paths: list[Path], variant: str) -> list[dict]:
                         "id": r.get("qa_id"),
                         "concept_id": r.get("concept_id"),
                         "question_type": r.get("question_type"),
+                        "source_qa_id": r.get("source_qa_id"),
                         "question": r["question_ko"].strip(),
                         "answer": answer.strip(),
                     }
@@ -85,6 +86,14 @@ def oversample(rows: list[dict], types: list[str], factor: int) -> list[dict]:
     return rows + extra
 
 
+def add_extra(train: list[dict], val: list[dict], extra: list[dict]) -> tuple[list[dict], int]:
+    """Append augmentation rows to the training split. Rows derived from a validation row
+    (source_qa_id) are dropped so its answer never reaches training. Returns (rows, n_dropped)."""
+    val_ids = {r["id"] for r in val}
+    kept = [r for r in extra if r.get("source_qa_id") not in val_ids]
+    return train + kept, len(extra) - len(kept)
+
+
 def build(
     tokenizer,
     system_prompt: str,
@@ -94,12 +103,19 @@ def build(
     seed: int,
     oversample_types: list[str] | None = None,
     oversample_factor: int = 1,
+    extra_rows: list[dict] | None = None,
+    stats: dict | None = None,
 ):
-    """Encode the train/validation split. Oversampling touches the training rows only, after the
-    split, so the validation rows stay the same as in a run without it."""
+    """Encode the train/validation split. Oversampling and extra (augmentation) rows touch the
+    training rows only, after the split, so the validation rows stay the same as without them."""
     train, val = split_rows(rows, val_ratio, seed)
     if oversample_types and oversample_factor > 1:
         train = oversample(train, oversample_types, oversample_factor)
+    if extra_rows:
+        n_before = len(train)
+        train, dropped = add_extra(train, val, extra_rows)
+        if stats is not None:
+            stats.update(extra_added=len(train) - n_before, extra_dropped_val_source=dropped)
     enc = lambda rs: [  # noqa: E731
         encode(tokenizer, system_prompt, r["question"], r["answer"], max_len) for r in rs
     ]
