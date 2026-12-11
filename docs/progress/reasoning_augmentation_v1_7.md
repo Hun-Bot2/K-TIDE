@@ -1,0 +1,168 @@
+# Reasoning-type data augmentation (assignment data v1.7) — experiment log
+
+Started 2026-12-11. English working log for the final report. Aggregate numbers only: no question,
+reference or model-answer text (AGENTS.md §3). Data lives in `data_private/` (private).
+
+## 1. Where we started: adaptive_v1 (2026-12-11)
+
+Full fine-tuning of Qwen2.5-1.5B-Instruct on the v1.4–v1.6 assignment data (9,153 rows), with the
+adaptive pipeline (`ktide.train.adaptive`, notebook `notebooks/2026-12-11/adaptive_v1.ipynb`):
+
+- three LR arms {2e-5, 3e-5, 5e-5}, a 2-epoch rung, bootstrap halving (2 survivors);
+- per-epoch Dev proxy (0.5·chrF + 0.5·key-point coverage) for early stopping (patience 2), then a
+  1-epoch linear cooldown;
+- the top 3 snapshots by proxy were packaged and answered all 540 eval questions.
+
+Run on one A40 (RunPod), about 2 h. Proxy per epoch:
+
+| arm | e1 | e2 | e3 | e4 | e5 | e6 (cooldown) |
+|---|---|---|---|---|---|---|
+| lr2e-5 | 0.2745 | 0.2924 | **0.3128** | 0.3103 | 0.3000 | 0.3026 |
+| lr3e-5 | 0.2643 | 0.2977 | 0.3076 | 0.2992 | 0.3069 | **0.3166** |
+| lr5e-5 | 0.2596 | 0.2888 | dropped | | | |
+
+Validation token loss rose from about epoch 2 while the task proxy kept improving. This is the
+same pattern as diag v1, so model selection stays on the task metric.
+
+### Judge results (Claude Opus 5.5, reference-based judge, key points v1.1)
+
+The Codex quota was exhausted, so the judge backend gained a Claude option (`--backend claude`).
+On the same 936 Dev answers (6 runs, key points v1) Claude and Codex agree on 86.6% of verdicts
+(Cohen κ 0.78) and rank the runs identically (Spearman 1.0). Claude is slightly more lenient on
+partial→correct. All comparisons below use the Claude judge only.
+
+| model | Dev 156 correct | Dev clean 80 | Gold 120 | test_unseen 50 |
+|---|---|---|---|---|
+| F2 (diag) | 24 | 9 | 24 | – |
+| AUG_e2 (fullft v3) | 40 | 16 | – | – |
+| AUG_e6 (fullft v3, previous best) | 56 | 18 | 53 | 19 |
+| lr3e-5_best_e3 | 86 | 32 | – | – |
+| lr2e-5_best_e3 | 84 | 31 | – | – |
+| **lr3e-5_cooldown_e6 (A0)** | **99** | **38** | **60** | **28** |
+
+Paired bootstrap (Koehn 2004), A0 vs AUG_e6: Dev +43 (95% CI 30–56), Gold +7 (−7 to +20,
+P=0.83), test_unseen +9 (0 to +17, P=0.97). The cooldown checkpoint beat the same arm before
+cooldown by 13 Dev items (CI 3–22). Dev is optimistic because it drove early stopping and the pick.
+
+Proxy validity, out of sample (6 runs incl. 3 new): run-level Pearson 0.976, Spearman 0.943 vs
+Claude correct counts. Item-level on the original 6 Dev runs: Pearson 0.54, AUC 0.85. On Gold
+(no key points, chrF only) item-level AUC is 0.60. The proxy ranks runs well but not single answers.
+
+## 2. Diagnostic sets written by the user
+
+Two new sets written from the lecture material, used **only for diagnosis, never for training**:
+
+- Basic 120: 12 topics × 10; definition 42, mechanism 41, comparison 15, calculation 16, application 6.
+  100/120 have character-trigram dice < 0.6 to every training question.
+- Challenge 100: deep single-concept 30, comparison 25, three-concept synthesis 15,
+  calculation 20, true/false misconception 10. 98/100 have dice < 0.6 to training questions.
+
+Answers were generated locally (CPU, greedy, the professor's `answer_questions`) and judged with
+the Claude reference judge.
+
+| set | A0 correct / weighted | base Qwen2.5-1.5B-Instruct | A0 − base (95% CI) |
+|---|---|---|---|
+| Basic 120 | 48% / 59% | 15% / 33% | +40 items (27–53) |
+| Challenge 100 | 15% / 34% | 2% / 14% | +13 items (6–21) |
+
+By type, A0: Basic comparison 67%, definition 55%, mechanism 49%, calculation 31% (base 44%),
+application 0/6; Challenge comparison 24%, deep 17%, misconception 20%, synthesis 13%,
+calculation 0%.
+
+Error patterns (from the judge reasons):
+
+1. Calculation: correct formula, wrong final arithmetic; fine-tuning made it worse than base.
+2. Yes/no bias: 8 of 10 misconception answers started with "아니다", including 3 of 5 true
+   statements, sometimes followed by a reason that contradicts the verdict.
+3. Scenario questions: the answer lists related terms instead of drawing the conclusion.
+4. Edge cases and counter-examples (when a method breaks) are mostly missed.
+
+## 3. Audit of the existing training data (9,153 rows)
+
+Heuristic thinking-type labels from the question text:
+
+| type | share | concepts (of 199) with 0 rows of this type |
+|---|---|---|
+| yes/no judgment | 28% | 0 |
+| mechanism | 15% | 6 |
+| definition | 11% | – |
+| calculation | 9% | – |
+| limitation / problem | 9% | 3 |
+| reason (why) | 7% | 11 |
+| comparison | 2% | 65 |
+| application / scenario | 2% | 133 |
+| counterfactual (what if) | 0.4% | 177 |
+| three-concept | 0% | – |
+
+Other findings: 89% of rows involve one concept and 11% two; yes/no answers are 912 "아니다" vs
+546 "그렇다" (63:37); answers average 15.6 eojeol (80% in 11–20); the ten most frequent
+question endings cover 29% of questions. Lecture pages cited by at least one CKU card: 481/1,518
+(32%); citation is not coverage, so a per-file coverage sweep was added (§4).
+
+The diagnostic results line up with the audit: the model does well on the types it saw and
+poorly on the types missing from the data.
+
+## 4. Plan for v1.7 (approved by the user 2026-12-11)
+
+User constraints: the professor's questions will mostly be about concepts, mechanisms, causes and
+differences, not arithmetic; calculation ≤ ~5% of the new data with formula → intermediate →
+result answers checked in Python; yes/no close to 50:50 using minimal pairs; varied question and
+answer forms; answers around 30 eojeol; Basic and Challenge stay out of training.
+
+Evidence used for the size and mix (all read in the original, see `docs/research/literature_review.md`):
+
+- Allen-Zhu & Li (Physics of LMs 3.1): five varied descriptions per fact gave 96.6% QA accuracy,
+  the same description five times 41% → vary expressions, do not repeat templates.
+- Mecklenburg et al. (2404.00213): atomic fact-based QA beats token-count-based generation, and
+  diversity beats more epochs at the same budget.
+- Yang et al. (EntiGraph, 2409.07431): synthesis over relations between entities scales better
+  than paraphrasing → prioritise two- and three-concept questions.
+- DistilQwen2.5 §4.8: returns diminish with more data → fill missing types, do not mass-produce.
+- Gekhman et al. (2405.05904): unknown facts are learned slowly and over-training hurts →
+  keep selecting checkpoints by task score.
+
+Target: about 3,600 new rows (+39%).
+
+| type | rows | note |
+|---|---|---|
+| reason / causal | ~600 | cause → effect answers |
+| comparison (2 concepts) | ~600 | concepts with no comparison first; CKU contrast_with |
+| counterfactual | ~400 | remove / increase / change a component |
+| counter-example / limitation | ~400 | concrete breaking cases |
+| application (2–3 concepts) | ~400 | scenario → conclusion |
+| synthesis (3 concepts) | ~200 | concepts co-occurring on lecture pages |
+| meaning of formulas (no arithmetic) | ~200 | why √d_k, why log, why a normaliser |
+| judgment minimal pairs | ~400 + partners | 1 true/false pair per concept, plus true partners of existing false claims until yes:no = 50:50 |
+| calculation | ~180 (5%) | formula → intermediate → result, computed in Python |
+
+Generation: Claude Opus 5.5 (`claude -p`, no tools, no project context) per concept, grounded in
+the CKU v3.1 card, up to five cited lecture pages (pdftotext) and up to six related concepts
+(contrast_with, concept-map relations, concepts on the same or neighbouring lecture pages, then
+the same domain). Fixed per-concept quota of 16 rows. The teacher never sees evaluation questions.
+
+Verification: rule checks (eojeol ≤ 35, plain "~다" endings, verdict-first for yes/no, English
+technical terms, no "lecture/figure/slide" mentions); an independent check by a second model
+family (Codex) against the same card and pages; calculation answers computed by code.
+
+Evaluation isolation: drop rows whose question has dice ≥ 0.6 to any Dev/test/Gold/Basic/Challenge
+question, or multilingual-e5-small cosine ≥ 0.85 to any of them.
+
+Experiment (same recipe as A0: lr 3e-5 arm, 2-epoch rung, proxy early stopping, cooldown, seed 42):
+
+- A0: existing best model, kept unchanged as the submission candidate.
+- B: v1.4–v1.6 + v1.7.
+- C (quantity control): v1.4–v1.6 + the same number of paraphrase-style rows, to separate the
+  effect of thinking-type diversity from the effect of more rows/steps.
+
+Primary metric: correct rate on Basic + Challenge (220 items), by type, paired bootstrap.
+Secondary: Gold, test_unseen, over-40-eojeol rate, yes/no accuracy. B replaces A0 if
+P(B > A0) ≥ 0.9 on the 220 items and Gold does not drop. Limitation: repeated decisions on Basic
+and Challenge make them development sets; Gold and test_unseen stay the final check.
+
+## 5. Progress
+
+- 2026-12-11: coverage sweep over 33 lecture PDFs (the exact duplicate skipped), 30 pages per call.
+- 2026-12-11: generation pilot on 2 concepts: 15–16 rows each, 16–25 eojeol, grounded in the
+  card and pages; minimal pairs keep the same reasoning sentence across the true and false items.
+  Fixes after the pilot: related concepts widened (neighbouring pages, same domain) because some
+  cards cite one page only; a rule against reusing the same lecture example across items.
