@@ -161,7 +161,22 @@ and Challenge make them development sets; Gold and test_unseen stay the final ch
 
 ## 5. Progress
 
-- 2026-12-11: coverage sweep over 33 lecture PDFs (the exact duplicate skipped), 30 pages per call.
+- 2026-12-11: coverage sweep over 33 lecture PDFs (the exact duplicate skipped), 63 calls of
+  ≤ 30 pages. The teacher listed 256 candidate concepts (200 distinct names) and 561 aspects of
+  existing concepts. A second teacher pass merged synonyms, folded aspects into existing cards and
+  kept the 50 most exam-relevant independent concepts (e.g. data sparsity, residual stream,
+  sinusoidal vs learned position encoding, attention mask, logits, gradient accumulation),
+  each with lecture page sources; 114 more aspects were attached to existing cards.
+  New concepts get 9 rows each (including one definition, since they have no rows yet).
+- 2026-12-11: minimal-pair partners: 491 unique false claims exist in v1.4–v1.6; the teacher
+  wrote the true partner for 400 of them (spread over concepts). Codex check: 316 ok, 77 fixed,
+  7 rejected.
+- Codex quota note: the default Codex account was exhausted until 12-15; verification uses the
+  second account (`CODEX_HOME=~/.codex-urp`).
+- Arm C data: paraphrases of 4,000 existing non-calculation rows (25 per call, concept
+  round-robin), same rule checks and eval isolation as B, trimmed to B's row count.
+- Single-arm adaptive run smoke-tested locally (tiny model, CPU): rung → continue → cooldown →
+  two candidate snapshots.
 - 2026-12-11: generation pilot on 2 concepts: 15–16 rows each, 16–25 eojeol, grounded in the
   card and pages; minimal pairs keep the same reasoning sentence across the true and false items.
   Fixes after the pilot: related concepts widened (neighbouring pages, same domain) because some

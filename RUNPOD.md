@@ -4,6 +4,66 @@
 명령은 위에서부터 순서대로 복사해 실행한다. 코드와 노트북은 GitHub에서 clone하고, 비공개 번들과 결과는
 Hugging Face dataset repo `HunBot/K-TIDE-Dataset`을 거친다.
 
+## 사고 유형 보강 v1.7 실험 (arm B, C)
+
+노트북 `notebooks/2026-12-11/reason_v1_7.ipynb`. 학습 방법은 기존 최고 모델(A0 = adaptive_v1 `lr3e-5_cooldown_e6`)과 같다
+(lr 3e-5 한 개, 2 epoch rung, Dev 대리 점수 early stopping, 1 epoch cooldown, seed 42). 데이터만 다르다.
+
+- `KTIDE_ARM=B`: 기존 v1.4~v1.6 + v1.7 사고 유형 보강 데이터
+- `KTIDE_ARM=C`: 기존 v1.4~v1.6 + 같은 행 수의 기존 문항 재표현(양 통제)
+
+arm마다 후보 2개(최고 epoch, cooldown)를 패키징해 평가 문항 540개에 답한다. 결과는 `results/reason_v1_7_B/`, `results/reason_v1_7_C/`.
+Pod 설정과 clone·점검은 아래 adaptive v1의 1단계와 같다. Container Disk 100GB면 충분하다(arm 하나씩 실행, 필요 약 36GB).
+
+### Smoke (약 10분, 업로드 없음)
+
+```bash
+(
+  set -eo pipefail
+  source /root/env.sh 2>/dev/null || true
+  cd /root/K-TIDE
+  export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0 KTIDE_SMOKE=1 KTIDE_ARM=B
+  jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+    --output reason_smoke --output-dir /root \
+    notebooks/2026-12-11/reason_v1_7.ipynb 2>&1 | tee /root/reason_smoke.log
+)
+tail -n 3 /root/ktide-reason-smoke/run.log && rm -rf /root/ktide-reason-smoke
+```
+
+### 전체 실행: B 다음 C (arm당 약 1.5시간 예상, 미검증)
+
+```bash
+(
+  set -o pipefail
+  source /root/env.sh 2>/dev/null || true
+  cd /root/K-TIDE
+  export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0
+  for A in B C; do
+    KTIDE_ARM=$A jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+      --output reason_v1_7_${A}_executed --output-dir /root \
+      notebooks/2026-12-11/reason_v1_7.ipynb 2>&1 | tee /root/reason_v1_7_${A}.log
+    echo "EXIT_$A=$?" >> /root/reason_v1_7_${A}.log
+    rm -rf /root/ktide-reason_v1_7_${A}/train/*/trainer   # 다음 arm을 위한 디스크 확보
+  done
+)
+```
+
+진행 확인: `grep -hE "\[adaptive\]|uploaded|ALL DONE" /root/ktide-reason_v1_7_*/run.log`.
+두 arm 모두 `uploaded:`와 `ALL DONE`이 나오면 Pod를 종료해도 된다.
+
+### Mac에서 채점
+
+```bash
+for A in B C; do
+  uv run python -m ktide.train.select import results/reason_v1_7_$A/<결과 ZIP> --hf --experiment reason17$A
+done
+for run in runs/reason17*/*/*/; do
+  uv run python -m ktide.evalset.score "$run" --backend claude --split dev --skip-rubric --repeats 1 --workers 4
+done
+```
+
+각 arm에서 Dev로 고른 후보 하나만 Basic·Challenge(비공개 진단셋, 번들에 없음)와 Gold·test_unseen을 채점해 A0과 paired bootstrap으로 비교한다.
+
 ## 적응형 Full FT (adaptive v1)
 
 노트북 `notebooks/2026-12-11/adaptive_v1.ipynb`. 학습률 후보 3개(2e-5, 3e-5, 5e-5)를 2 epoch씩 학습하고(rung),

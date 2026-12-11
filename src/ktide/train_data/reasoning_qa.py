@@ -474,6 +474,68 @@ def verify(model: str, workers: int, reasoning: str) -> None:
         list(ex.map(run, jobs))
 
 
+# ---------------------------------------------------------------- paraphrase control (arm C)
+
+PARA_PROMPT = """아래 각 항목은 NLP 학습용 질문·답입니다. 각 항목을 **같은 내용, 같은 질문 유형**으로 다르게 표현한 질문·답 하나씩을 쓰세요.
+
+규칙:
+- 질문은 묻는 내용과 유형(정의, 이유, 예/아니오 등)을 바꾸지 않고 표현만 바꿉니다. 물음표로 끝납니다.
+- 답은 원래 답과 같은 사실만 담고 표현을 바꿉니다. 새로운 사실을 더하거나 빼지 않습니다. 원래 답이 "아니다."나 "그렇다."로 시작하면 그대로 시작합니다.
+- 한국어 평서형 "~다.", 원래 답과 비슷한 길이. 전문 용어는 원래 답처럼 영어 원어로 씁니다.
+
+출력은 마크다운 없이 순수 JSON 배열만:
+[{"id": "원래 id", "question": "...", "answer": "..."}]
+
+항목:
+"""
+PARA = OUT / "paraphrase_control"
+
+
+def paraphrase(model: str, workers: int, n: int = 4000, batch: int = 25) -> None:
+    """Arm C: same row count as v1.7, but only re-expressions of existing rows (no new types,
+    no new facts). Separates the effect of thinking-type diversity from more rows/steps."""
+    import random
+
+    from ktide.judge import extract_json_array
+
+    out = PARA / "raw"
+    out.mkdir(parents=True, exist_ok=True)
+    rows = [r for r in train_rows() if r.get("question_type") != "calculation"]
+    random.Random(11).shuffle(rows)
+    by: dict = {}
+    for r in rows:
+        by.setdefault(r.get("concept_id"), []).append(r)
+    pick = []
+    while len(pick) < n and any(by.values()):
+        for k in list(by):
+            if by[k] and len(pick) < n:
+                pick.append(by[k].pop())
+    chunks = [pick[i:i + batch] for i in range(0, len(pick), batch)]
+
+    def run(args):
+        k, chunk = args
+        dest = out / f"chunk_{k:03d}.json"
+        if dest.exists():
+            return
+        body = "\n\n".join(f"[id] {r['qa_id']}\n[질문] {r['question_ko']}\n[답] {r['answer_preserved_ko']}" for r in chunk)
+        raw = call_claude_batch(PARA_PROMPT + body, model, "medium")
+        try:
+            items = extract_json_array(raw["text"])
+        except (ValueError, json.JSONDecodeError):
+            print("unparsed chunk", k)
+            return
+        src = {r["qa_id"]: r for r in chunk}
+        keep = [x | {"source": {k2: src[x["id"]].get(k2) for k2 in ("qa_id", "concept_id", "concepts", "question_type")}}
+                for x in items if x.get("id") in src]
+        dest.write_text(json.dumps({"teacher": {"tool": "claude-code", "model": model, "effort": "medium"},
+                                    "items": keep}, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("ok chunk", k, len(keep))
+
+    print(len(pick), "rows,", len(chunks), "calls")
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        list(ex.map(run, enumerate(chunks)))
+
+
 # ---------------------------------------------------------------- build
 
 MAX_EOJEOL = 35
@@ -532,13 +594,50 @@ def rule_problems(q: str, a: str, cids: list[str], names: dict, kind: str) -> li
     return out
 
 
+def isolate(kept: list[dict], stats, check_train: bool) -> list[dict]:
+    """Drop rows whose question is close to any evaluation question (character dice or e5
+    cosine), exact duplicates, and (check_train) near-copies of existing or other new rows."""
+    from ktide.evalset.split_check import norm
+    from ktide.train_data.augment_qa import dice, tri
+
+    evq = eval_questions()
+    ev_tri = [tri(q) for q in evq]
+    cos = (embed([r["question_ko"] for r in kept]) @ embed(evq).T).max(dim=1).values.tolist()
+    old = train_rows()
+    tr_tri = [tri(r["question_ko"]) for r in old] if check_train else []
+    seen = {norm(r["question_ko"]) for r in old}
+    out, new_tri = [], []
+    for r, c in zip(kept, cos, strict=True):
+        q = r["question_ko"]
+        g = tri(q)
+        if norm(q) in seen:
+            stats["dup_exact"] += 1
+            continue
+        if max(dice(g, x) for x in ev_tri) >= EVAL_DICE:
+            stats["eval_dice"] += 1
+            continue
+        if c >= EVAL_COSINE:
+            stats["eval_cosine"] += 1
+            continue
+        if check_train and r.get("_kind") != "judge":
+            if max(dice(g, x) for x in tr_tri) >= TRAIN_DICE:
+                stats["train_dice"] += 1
+                continue
+            if new_tri and max(dice(g, x) for x in new_tri) >= NEW_DICE:
+                stats["new_dice"] += 1
+                continue
+            new_tri.append(g)
+        seen.add(norm(q))
+        r["eval_max_cosine"] = round(c, 3)
+        out.append(r)
+    return out
+
+
 def build(seed: int = 0) -> dict:
     import collections
     import hashlib
     import random
 
-    from ktide.evalset.split_check import norm
-    from ktide.train_data.augment_qa import dice, tri
     from ktide.train_data.reasoning_calc import rows as calc_rows
 
     dest = OUT / "qa.jsonl"
@@ -617,38 +716,7 @@ def build(seed: int = 0) -> dict:
             continue
         kept.append(r)
 
-    # evaluation isolation: character dice and embedding cosine against every eval question
-    evq = eval_questions()
-    ev_tri = [tri(q) for q in evq]
-    ev_emb = embed(evq)
-    new_emb = embed([r["question_ko"] for r in kept])
-    cos = (new_emb @ ev_emb.T).max(dim=1).values.tolist()
-    train_q = [r["question_ko"] for r in train_rows()]
-    tr_tri = [tri(q) for q in train_q]
-    out, seen, new_tri = [], set(), []
-    for r, c in zip(kept, cos, strict=True):
-        q = r["question_ko"]
-        g = tri(q)
-        if norm(q) in seen:
-            stats["dup_exact"] += 1
-            continue
-        if max(dice(g, x) for x in ev_tri) >= EVAL_DICE:
-            stats["eval_dice"] += 1
-            continue
-        if c >= EVAL_COSINE:
-            stats["eval_cosine"] += 1
-            continue
-        if r["_kind"] != "judge":
-            if max(dice(g, x) for x in tr_tri) >= TRAIN_DICE:
-                stats["train_dice"] += 1
-                continue
-            if new_tri and max(dice(g, x) for x in new_tri) >= NEW_DICE:
-                stats["new_dice"] += 1
-                continue
-            new_tri.append(g)
-        seen.add(norm(q))
-        r["eval_max_cosine"] = round(c, 3)
-        out.append(r)
+    out = isolate(kept, stats, check_train=True)
 
     # yes/no balance over all training data: existing + new, then true partners fill the gap
     old = train_rows()
@@ -681,9 +749,55 @@ def build(seed: int = 0) -> dict:
     return summary
 
 
+def build_control(seed: int = 0) -> dict:
+    """Arm C data: paraphrases of existing rows, same rule checks and eval isolation as B
+    (near-copies of the source row are expected and allowed), trimmed to B's row count."""
+    import collections
+    import hashlib
+    import random
+
+    dest = PARA / "qa.jsonl"
+    if dest.exists():
+        raise SystemExit(f"{dest} exists; never overwritten")
+    n_b = sum(1 for line in (OUT / "qa.jsonl").read_text(encoding="utf-8").splitlines() if line.strip())
+    names = concept_names()
+    stats: collections.Counter = collections.Counter()
+    cand = []
+    for f in sorted((PARA / "raw").glob("chunk_*.json")):
+        rec = json.loads(f.read_text(encoding="utf-8"))
+        for x in rec["items"]:
+            s = x["source"]
+            cand.append({"qa_id": f"pc-{s['qa_id']}", "question_ko": x["question"].strip(),
+                         "answer_preserved_ko": x["answer"].strip(),
+                         "concepts": [c for c in (s.get("concepts") or [s.get("concept_id")]) if c in names],
+                         "concept_id": s.get("concept_id"), "question_type": s.get("question_type"),
+                         "source_qa_id": s["qa_id"], "aug": "paraphrase_control_v1_7", "basis": "existing_row",
+                         "generator": rec["teacher"], "_kind": "para"})
+    kept = []
+    for r in cand:
+        p = rule_problems(r["question_ko"], r["answer_preserved_ko"], r["concepts"], names, "para")
+        if p:
+            stats["rule:" + p[0].split(":")[0][:40]] += 1
+            continue
+        kept.append(r)
+    out = isolate(kept, stats, check_train=False)
+    random.Random(seed).shuffle(out)
+    final = out[:n_b]
+    stats["available"], stats["target_rows_B"] = len(out), n_b
+    with dest.open("w", encoding="utf-8") as fh:
+        for r in final:
+            r.pop("_kind", None)
+            fh.write(json.dumps(r, ensure_ascii=False) + "\n")
+    summary = {"rows": len(final), "by_type": dict(collections.Counter(r["question_type"] for r in final)),
+               "answer_eojeol_mean": round(sum(len(r["answer_preserved_ko"].split()) for r in final) / max(1, len(final)), 1),
+               "filters": dict(stats), "sha256": hashlib.sha256(dest.read_bytes()).hexdigest()}
+    (PARA / "summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1), encoding="utf-8")
+    return summary
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["coverage", "generate", "pairs", "verify", "build", "show-prompt"])
+    ap.add_argument("stage", choices=["coverage", "generate", "pairs", "verify", "build", "paraphrase", "build-control", "show-prompt"])
     ap.add_argument("--model", default=None, help="default: claude-opus-5-5 (teacher), gpt-6.2-sol (verify)")
     ap.add_argument("--reasoning", default="medium")
     ap.add_argument("--workers", type=int, default=4)
@@ -698,6 +812,10 @@ def main(argv=None) -> int:
         pairs(model, args.workers)
     elif args.stage == "verify":
         verify(model, args.workers, args.reasoning)
+    elif args.stage == "paraphrase":
+        paraphrase(model, args.workers)
+    elif args.stage == "build-control":
+        print(json.dumps(build_control(), ensure_ascii=False, indent=1))
     elif args.stage == "build":
         print(json.dumps(build(), ensure_ascii=False, indent=1))
     elif args.stage == "show-prompt":
