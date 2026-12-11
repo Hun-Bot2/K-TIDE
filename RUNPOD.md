@@ -4,7 +4,85 @@
 명령은 위에서부터 순서대로 복사해 실행한다. 코드와 노트북은 GitHub에서 clone하고, 비공개 번들과 결과는
 Hugging Face dataset repo `HunBot/K-TIDE-Dataset`을 거친다.
 
-## Full FT 확인 실험과 제출 후보 (fullft v2)
+## 적응형 Full FT (adaptive v1)
+
+노트북 `notebooks/2026-12-11/adaptive_v1.ipynb`. 학습률 후보 3개(2e-5, 3e-5, 5e-5)를 2 epoch씩 학습하고(rung),
+Dev 대리 점수와 paired bootstrap으로 최대 2개를 남긴 뒤, 대리 점수가 2 epoch 동안 오르지 않으면 1 epoch cooldown으로 끝낸다(최대 10 epoch).
+상위 후보 3개를 제출 형식 ZIP으로 검증하고 평가 문항 540개에 답한다. 모델 ZIP은 `results/adaptive_v1/models/`, 결과 ZIP은 `results/adaptive_v1/`에 올린다.
+노트북에는 Dev 참조 답변만 들어간다. Judge(Codex) 채점은 Mac에서 한다.
+
+Pod 설정:
+
+- GPU 40GB 이상(A40, A6000, L40S, A100). PyTorch 템플릿(Jupyter 포함).
+- Container Disk 100GB. rung 체크포인트가 arm당 약 19GB라 시작 시 여유 공간 약 81GB를 확인한다. Volume은 쓰지 않는다.
+- RunPod Secrets: `HF_TOKEN`(쓰기 권한, 없으면 전체 실행이 시작되지 않음), `WANDB_API_KEY`(없으면 W&B 기록만 건너뜀).
+
+### 1. clone 또는 pull, 점검
+
+```bash
+cd /root
+[ -d K-TIDE/.git ] || git clone https://github.com/Hun-Bot2/K-TIDE.git
+cd /root/K-TIDE && git pull --ff-only && git log --oneline -1
+nvidia-smi --query-gpu=name,memory.total --format=csv
+df -h /root
+echo "HF_TOKEN ${HF_TOKEN:+set} WANDB_API_KEY ${WANDB_API_KEY:+set}"
+which jupyter tmux || (apt-get update && apt-get install -y tmux)
+tmux new-session -A -s ktide
+```
+
+### 2. Smoke (약 10~15분, 업로드 없음)
+
+tmux 안에서 실행한다. 데이터 64행, Dev 8문항, arm 2개, 평가 문항 12개로 학습·체크포인트 재개·cooldown·패키징·답변 생성을 모두 거친다.
+
+```bash
+(
+  set -eo pipefail
+  cd /root/K-TIDE
+  export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0 KTIDE_SMOKE=1
+  jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+    --output adaptive_v1_smoke --output-dir /root \
+    notebooks/2026-12-11/adaptive_v1.ipynb 2>&1 | tee /root/adaptive_v1_smoke.log
+)
+tail -n 5 /root/ktide-adaptive-smoke/run.log   # 마지막 줄이 ALL DONE이면 성공
+rm -rf /root/ktide-adaptive-smoke              # 디스크 확보
+```
+
+### 3. 전체 실행 (예상 1.5~2.5시간, 미검증)
+
+```bash
+(
+  set -eo pipefail
+  cd /root/K-TIDE
+  export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0
+  jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+    --output adaptive_v1_executed --output-dir /root \
+    notebooks/2026-12-11/adaptive_v1.ipynb 2>&1 | tee /root/adaptive_v1_run.log
+)
+```
+
+- 분리 `Ctrl-b` 다음 `d`, 재접속 `tmux attach-session -t ktide`.
+- 진행 확인(다른 터미널): `grep -E "\[adaptive\]|uploaded|ALL DONE" /root/ktide-adaptive-v1/run.log`
+- 실패하면 `tail -n 80 /root/adaptive_v1_run.log`. 같은 명령으로 다시 실행하면 끊긴 학습 기록은 `train_failed_<시각>`으로 옮기고 처음부터 다시 학습한다. 학습이 끝난 뒤의 실패라면 학습은 건너뛰고 끝난 후보도 건너뛴다.
+- `run.log` 끝에 `uploaded: results/adaptive_v1/…zip`과 `ALL DONE`이 나오면 Pod를 종료해도 된다.
+
+### 4. Mac에서 선택과 최종 채점
+
+```bash
+uv run python -m ktide.train.select import results/adaptive_v1/<결과 ZIP 이름> --hf
+for run in runs/adaptive1/*/*/; do
+  uv run python -m ktide.evalset.score "$run" --split dev --skip-rubric --repeats 1 --workers 4
+done
+uv run python -m ktide.train.select pick runs/adaptive1/*/*/
+```
+
+`pick`이 고른 run 하나만 Gold와 test를 채점한다.
+
+```bash
+uv run python -m ktide.evalset.score <선택된 run> --split gold_qa --skip-rubric --repeats 1 --workers 4
+uv run python -m ktide.evalset.score <선택된 run> --split test_unseen --skip-rubric --repeats 1 --workers 4
+```
+
+## 이전 실행: Full FT 확인 실험 (fullft v2)
 
 노트북 `notebooks/2026-12-10/fullft_v2.ipynb`. diag v1에서 가장 좋았던 Full FT 2e-5 × 6 epoch(F2)을 다시 학습해 제출 후보로 만들고,
 seed 재현성(7, 13)과 LR·epoch 비교(1e-5×6, 2e-5×3, 2e-5×10)를 같은 실행에서 돌린다. 분할 seed는 42로 고정한다.

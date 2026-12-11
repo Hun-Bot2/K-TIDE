@@ -294,7 +294,7 @@ class Run:
             per_device_eval_batch_size=plan["batch"], save_strategy="no",
             report_to=["wandb"] if wb else [], seed=plan["seed"], bf16=self.bf16,
             fp16=self.cuda and not self.bf16, use_cpu=not self.cuda, optim="adamw_torch", dataloader_num_workers=0,
-            remove_unused_columns=False, save_only_model=False)
+            remove_unused_columns=False, save_only_model=False, disable_tqdm=True)
         trainer = AdaptiveTrainer(model=model, args=targs, train_dataset=DS(self.train),
                                   eval_dataset=DS(self.val) if self.val else None,
                                   data_collator=Collator(self.tok.pad_token_id),
