@@ -181,3 +181,72 @@ and Challenge make them development sets; Gold and test_unseen stay the final ch
   card and pages; minimal pairs keep the same reasoning sentence across the true and false items.
   Fixes after the pilot: related concepts widened (neighbouring pages, same domain) because some
   cards cite one page only; a rule against reusing the same lecture example across items.
+
+## 6. Handoff to Codex (2026-12-11 20:45 KST)
+
+Claude Code stopped here at the user's request. Every stage below skips files that already exist,
+so rerunning a command continues where it stopped. Nothing has been trained on v1.7 yet.
+
+### State
+
+| stage | output (`data_private/train/assignment_v1_7_reason/`) | status |
+|---|---|---|
+| coverage sweep | `coverage/*.json`, `coverage_consolidated.json` | done (50 new concepts, 114 + 561 aspects) |
+| per-concept generation (Claude) | `gen/<concept>.json` | **146 / 249 concepts** |
+| true minimal-pair partners | `pairs/chunk_*.json` | done (400) |
+| Codex verification | `verify/gen__*.json`, `verify/pairs__*.json` | pairs done; gen 136 / 146 |
+| paraphrase control (arm C) | `paraphrase_control/raw/chunk_*.json` | done (160 chunks, ~4,000 rows) |
+| build B / build C | `qa.jsonl`, `paraphrase_control/qa.jsonl` | not run |
+| bundle, notebook SHA, pod run | – | not run |
+
+Generation and verification failures show up as `unparsed:` lines (e.g. a usage-limit window);
+rerun the same command. The default Codex account is exhausted until 2026-12-15, so run verification
+with `CODEX_HOME=~/.codex-urp`. Generation calls `claude -p` (Claude Opus 5.5, effort high).
+
+### Remaining steps
+
+```bash
+# 1. finish generation (repeat until gen/ has 249 files and no "unparsed")
+uv run python -m ktide.train_data.reasoning_qa generate --workers 6
+ls data_private/train/assignment_v1_7_reason/gen | wc -l
+
+# 2. finish verification (repeat until verify/gen__* count == gen count)
+CODEX_HOME=~/.codex-urp uv run python -m ktide.train_data.reasoning_qa verify --workers 5
+
+# 3. build arm B data, then arm C (C is trimmed to B's row count)
+uv run python -m ktide.train_data.reasoning_qa build          # -> qa.jsonl + summary.json
+uv run python -m ktide.train_data.reasoning_qa build-control  # -> paraphrase_control/qa.jsonl
+```
+
+Check `summary.json` before going on: rows about 3,600–4,200; yes/no over all training data
+equal (partners fill the gap); calculation about 5%; filter counts plausible. Record the numbers in §5.
+`build` refuses to overwrite; to rebuild, move the old `qa.jsonl` aside first (never delete results).
+
+```bash
+# 4. bundle (same file list as adaptive_v1 plus the two v1.7 files), upload, pin the SHA
+T=data_private/train
+uv run python -m ktide.colab_bundle --tag reason_v1_7 --with-gold --allow-unseen \
+  --train $T/assignment_v1_4/qa.jsonl $T/assignment_v1_4/extra.jsonl $T/assignment_v1_4_cov/qa.jsonl \
+          $T/assignment_v1_5_matrix/qa.jsonl $T/assignment_v1_6_jc/qa.jsonl \
+          $T/assignment_v1_7_reason/qa.jsonl $T/assignment_v1_7_reason/paraphrase_control/qa.jsonl \
+  --extra data_private/research/adaptive_v1/dev_refs.json
+# split_check must pass; upload data_private/colab/ktide_bundle_reason_v1_7.zip to
+# HunBot/K-TIDE-Dataset bundles/, then replace "__SHA__" in notebooks/2026-12-11/reason_v1_7.ipynb
+# (generator: data_private/research/reason_v1_7/scripts/mknb_v17.py <out.ipynb>, set BUNDLE_SHA256)
+uv run pytest -q && uv run ruff check src tests   # then commit (push only when the user asks)
+```
+
+5. Pod: follow `RUNPOD.md` → "사고 유형 보강 v1.7 실험": smoke, then arms B and C in sequence
+   (about 1.5 h per arm on an A40, estimate).
+6. Mac: import both result ZIPs (`ktide.train.select import ... --experiment reason17B|C`), judge
+   Dev with `ktide.evalset.score <run> --backend claude --split dev --skip-rubric --repeats 1`, pick
+   one checkpoint per arm by Dev (paired bootstrap).
+7. For the picked B and C checkpoints and A0: answer the user's Basic 120 and Challenge 100 sets
+   (`My-TEST/`, private, never bundled or trained on) with `ktide.generate --questions-file ...`
+   (questions files: `data_private/research/adaptive_v1/{mytest,challenge100}_questions.json`;
+   Colab T4 preferred by the user, local CPU also works), judge with
+   `data_private/research/reason_v1_7/scripts/judge_mytest.py <run>` and compare with
+   `analyze_mytest.py`. A0 answers already exist under `runs/probe/{mytest,chal}_lr3e-5_cooldown_e6/`.
+8. Decision rule (§4): B replaces A0 if P(B > A0) ≥ 0.9 on Basic + Challenge (220 items, Claude
+   judge, correct rate) and Gold does not drop. Report B vs C to separate diversity from quantity.
+   Judge Gold and test_unseen once, for the chosen model only.
