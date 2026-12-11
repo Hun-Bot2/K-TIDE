@@ -33,6 +33,7 @@ import math
 import random
 
 from ktide.evalset.score import load_eval
+from ktide.evalset.split_check import norm
 from ktide.train_data.align_qa import form_problems, korean_names, term_problems
 from ktide.train_data.assignment_qa import GOLD, PRIVATE
 from ktide.train_data.augment_qa import Checker
@@ -490,7 +491,7 @@ GENERATORS = [
 
 
 def judgment_rows(manual: list, concepts: dict, chk: Checker) -> tuple[list[dict], list]:
-    rows, bad = [], []
+    rows, bad, seen = [], [], set()
     for i, (cid, verdict, q1, q2, ans) in enumerate(manual):
         lead = "아니다." if verdict == "no" else "그렇다."
         probs = (chk.answer(ans) + form_problems(q1, ans) + term_problems(ans, korean_names([cid], concepts))
@@ -503,6 +504,9 @@ def judgment_rows(manual: list, concepts: dict, chk: Checker) -> tuple[list[dict
         if kv:
             qs.append(kv)
         for j, q in enumerate(qs):
+            if norm(q) in seen:  # the same claim written for two related concepts
+                continue
+            seen.add(norm(q))
             rows.append({"qa_id": f"j-{cid}-{verdict}-{i}-{j}", "question_ko": q, "answer_preserved_ko": ans,
                          "concepts": [cid], "concept_id": cid, "question_type": "judgment",
                          "verdict": verdict, "aug": "judgment", "basis": "cku_v3_1",
@@ -531,13 +535,13 @@ def main(argv=None) -> int:
         while made < args.per_gen and tries < 50:
             tries += 1
             cid, q, a = gen(rng)
-            if q in seen:
+            if norm(q) in seen:  # the split check strips signs, so "-1" and "1" collide
                 continue
             probs = chk.answer(a) + term_problems(a, korean_names([cid], concepts))
             if probs:
                 print("calc rejected:", gen.__name__, probs, a)
                 continue
-            seen.add(q)
+            seen.add(norm(q))
             crows.append({"qa_id": f"c-{gen.__name__[2:]}-{made}", "question_ko": q, "answer_preserved_ko": a,
                           "concepts": [cid], "concept_id": cid, "question_type": "calculation",
                           "aug": "calculation", "basis": "generated_arithmetic",

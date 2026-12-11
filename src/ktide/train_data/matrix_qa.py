@@ -31,6 +31,7 @@ import random
 from pathlib import Path
 
 from ktide.evalset.score import load_eval
+from ktide.evalset.split_check import norm
 from ktide.train_data.align_qa import form_problems, korean_names, term_problems
 from ktide.train_data.assignment_qa import GOLD, PRIVATE
 from ktide.train_data.augment_qa import Checker, gold_single
@@ -241,7 +242,7 @@ def main(argv=None) -> int:
     other_q = [it["question_ko"] for it in ev.values() if it.get("split") != "gold_qa"]
     guard = Checker(gold_q, other_q, [])
     rng = random.Random(args.seed)
-    rows, dropped = [], collections.Counter()
+    rows, dropped, seen = [], collections.Counter(), set()
     for key in keys:
         if key not in accepted or "skip" in accepted[key]:
             continue
@@ -250,11 +251,14 @@ def main(argv=None) -> int:
         rng.shuffle(qs)
         kept = []
         for q in qs:
+            if norm(q) in seen:  # term forms that differ only in punctuation (Q/K/V vs Q·K·V)
+                continue
             p = guard.question(q)
             if p:
                 dropped[p[0][:12]] += 1
                 continue
             kept.append(q)
+            seen.add(norm(q))
             if len(kept) == PER_INTENT:
                 break
         for j, q in enumerate(kept):
