@@ -606,6 +606,50 @@ def paraphrase(model: str, workers: int, n: int = 4000, batch: int = 25, first: 
         list(ex.map(run, enumerate(chunks)))
 
 
+def paraphrase2(model: str, workers: int, n: int = 250, batch: int = 25, max_cos: float = 0.88) -> None:
+    """Arm C top-up: a second, differently worded paraphrase of existing rows whose own question is
+    well below the eval guard (source cosine < max_cos), when the first-pass pool falls short of B."""
+    import random
+
+    from ktide.judge import extract_json_array
+
+    out = PARA / "raw"
+    first = {}
+    for f in sorted(out.glob("chunk_[0-9]*.json")):
+        for x in json.loads(f.read_text(encoding="utf-8"))["items"]:
+            first[x["source"]["qa_id"]] = x
+    rows = [r for r in train_rows() if r["qa_id"] in first]
+    random.Random(12).shuffle(rows)
+    cos = (embed([r["question_ko"] for r in rows]) @ embed(eval_questions()).T).max(dim=1).values.tolist()
+    pick = [r for r, c in zip(rows, cos, strict=True) if c < max_cos][:n]
+    chunks = [pick[i:i + batch] for i in range(0, len(pick), batch)]
+    prompt = PARA_PROMPT.replace("항목:\n", "이미 쓴 바꿔 표현([이전])과도 다른 표현으로 쓰세요.\n\n항목:\n")
+
+    def run(args):
+        k, chunk = args
+        dest = out / f"chunk_v2_{k:03d}.json"
+        if dest.exists():
+            return
+        body = "\n\n".join(f"[id] {r['qa_id']}\n[질문] {r['question_ko']}\n[답] {r['answer_preserved_ko']}\n"
+                            f"[이전] {first[r['qa_id']]['question']}" for r in chunk)
+        raw = call_claude_batch(prompt + body, model, "medium")
+        try:
+            items = extract_json_array(raw["text"])
+        except (ValueError, json.JSONDecodeError):
+            print("unparsed chunk v2", k)
+            return
+        src = {r["qa_id"]: r for r in chunk}
+        keep = [x | {"variant": 2, "source": {k2: src[x["id"]].get(k2) for k2 in ("qa_id", "concept_id", "concepts", "question_type")}}
+                for x in items if x.get("id") in src]
+        dest.write_text(json.dumps({"teacher": {"tool": "claude-code", "model": model, "effort": "medium"},
+                                    "items": keep}, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("ok chunk v2", k, len(keep))
+
+    print(len(pick), "rows,", len(chunks), "calls")
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        list(ex.map(run, enumerate(chunks)))
+
+
 # ---------------------------------------------------------------- build
 
 MAX_EOJEOL = 35
@@ -615,6 +659,12 @@ EVAL_DICE = 0.6      # any evaluation question (Dev/test/Gold/Basic/Challenge)
 # score ~0.79 (median), known paraphrase pairs 0.896 at the 5th percentile; 0.85 removed 3,867 of
 # 3,676+ candidates (almost everything on the same topic), so 0.90 = "as close as 95% of paraphrases".
 EVAL_COSINE = 0.90
+# Short yes/no questions score high on form alone: of 394 true claims, 263 were >= 0.90 although a
+# hand-read of 0.90-0.93 pairs showed different claims on the same topic, while 0.93-0.95 mixed in
+# the same claim reworded. Judgment rows in [EVAL_COSINE, JUDGE_COSINE) are kept only when the
+# leakcheck stage (Claude, pair by pair against the nearest evaluation question) says "different".
+JUDGE_COSINE = 0.93
+LEAK_DIR = OUT / "leakcheck"
 NUMS = re.compile(r"\d+(?:\.\d+)?")
 TRAIN_DICE = 0.8     # existing training questions (judgment rows exempt: pairs are near-copies by design)
 NEW_DICE = 0.8       # within the new rows (judgment rows exempt)
@@ -668,7 +718,7 @@ def rule_problems(q: str, a: str, cids: list[str], names: dict, kind: str) -> li
     return out
 
 
-def isolate(kept: list[dict], stats, check_train: bool) -> list[dict]:
+def isolate(kept: list[dict], stats, check_train: bool, tag: str = "B") -> list[dict]:
     """Drop rows whose question is close to any evaluation question (character dice or e5
     cosine), exact duplicates, and (check_train) near-copies of existing or other new rows."""
     from ktide.evalset.split_check import norm
@@ -681,6 +731,10 @@ def isolate(kept: list[dict], stats, check_train: bool) -> list[dict]:
     old = train_rows()
     tr_tri = [tri(r["question_ko"]) for r in old] if check_train else []
     seen = {norm(r["question_ko"]) for r in old}
+    leak_ok = {}
+    if (LEAK_DIR / "verdicts.json").exists():
+        leak_ok = json.loads((LEAK_DIR / "verdicts.json").read_text(encoding="utf-8"))
+    pending = []
     out, new_tri = [], []
     for r, c, j in zip(kept, cos, near, strict=True):
         q = r["question_ko"]
@@ -697,10 +751,19 @@ def isolate(kept: list[dict], stats, check_train: bool) -> list[dict]:
             if NUMS.findall(q) and sorted(NUMS.findall(q)) == sorted(NUMS.findall(evq[j])):
                 stats["eval_calc_same_numbers"] += 1
                 continue
+        elif r.get("_kind") == "judge" and EVAL_COSINE <= c < JUDGE_COSINE:
+            verdict = leak_ok.get(q)
+            if verdict != "different":
+                stats["judge_band_" + (verdict or "unchecked")] += 1
+                if verdict is None:
+                    pending.append({"question": q, "eval_question": evq[j], "cosine": round(c, 3)})
+                continue
+            stats["judge_band_kept"] += 1
         elif c >= EVAL_COSINE:
             stats["eval_cosine"] += 1
             continue
-        if check_train and r.get("_kind") != "judge":
+        # judgment pairs are near-copies by design; calc rows share a template and differ in numbers
+        if check_train and r.get("_kind") not in ("judge", "calc"):
             if max(dice(g, x) for x in tr_tri) >= TRAIN_DICE:
                 stats["train_dice"] += 1
                 continue
@@ -711,7 +774,48 @@ def isolate(kept: list[dict], stats, check_train: bool) -> list[dict]:
         seen.add(norm(q))
         r["eval_max_cosine"] = round(c, 3)
         out.append(r)
+    if pending:
+        LEAK_DIR.mkdir(parents=True, exist_ok=True)
+        (LEAK_DIR / f"pending_{tag}.json").write_text(json.dumps(pending, ensure_ascii=False, indent=1), encoding="utf-8")
     return out
+
+
+LEAK_PROMPT = """아래 각 쌍에서 [학습] 질문은 학습 데이터 후보이고 [평가] 질문은 평가용 질문이다.
+[학습] 질문과 그 정답을 학습하면 [평가] 질문의 정답(또는 그 핵심 주장)을 그대로 알게 되는지 판정하라.
+같은 사실·주장을 묻거나, 표현만 바꾸었거나, 예/아니오를 뒤집은 것이면 "same"이다.
+같은 주제라도 다른 사실·성질·조건을 묻는다면 "different"이다. 애매하면 "same"으로 한다.
+JSON 배열만 출력하라: [{"i": 번호, "verdict": "same" 또는 "different"}]
+
+"""
+
+
+def leakcheck(model: str, workers: int, batch: int = 20) -> None:
+    """Judge pending borderline judgment rows (written by build) against their nearest evaluation
+    question; results accumulate in leakcheck/verdicts.json keyed by the training question."""
+    from ktide.judge import extract_json_array
+
+    pend = [p for f in sorted(LEAK_DIR.glob("pending*.json")) for p in json.loads(f.read_text(encoding="utf-8"))]
+    vpath = LEAK_DIR / "verdicts.json"
+    done = json.loads(vpath.read_text(encoding="utf-8")) if vpath.exists() else {}
+    pend = [p for p in pend if p["question"] not in done]
+    chunks = [pend[i:i + batch] for i in range(0, len(pend), batch)]
+
+    def run(chunk):
+        body = "\n".join(f"{i}. [학습] {p['question']}\n   [평가] {p['eval_question']}" for i, p in enumerate(chunk))
+        raw = call_claude_batch(LEAK_PROMPT + body, model, "high")
+        try:
+            got = {x["i"]: x["verdict"] for x in extract_json_array(raw["text"])}
+        except (ValueError, json.JSONDecodeError, KeyError, TypeError):
+            print("unparsed leak batch")
+            return {}
+        return {p["question"]: got[i] for i, p in enumerate(chunk) if got.get(i) in ("same", "different")}
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for res in ex.map(run, chunks):
+            done.update(res)
+    vpath.write_text(json.dumps(done, ensure_ascii=False, indent=1), encoding="utf-8")
+    import collections
+    print(len(pend), "pending;", collections.Counter(done.values()))
 
 
 def build(seed: int = 0) -> dict:
@@ -796,8 +900,8 @@ def build(seed: int = 0) -> dict:
                 "verdict": "yes", "pair_role": "true_claim", "aug": "true_claim_v1_7", "basis": "concept_card",
                 "generator": rec["teacher"], "verify": {"tool": "codex", "verdict": r["verdict"]}, "_kind": "judge",
             })
-    # calculation about 5% of the new rows (user plan); 8 per generator gives ~120 before filters
-    for g, cid, q, a in calc_rows(8, 17):
+    # calculation about 5% of the new rows (user plan); 10 per generator gives 150 before filters (~80% survive eval dice)
+    for g, cid, q, a in calc_rows(10, 17):
         cand.append({"qa_id": f"r7c-{g[2:]}-{len([c for c in cand if c['_kind'] == 'calc'])}", "question_ko": q,
                      "answer_preserved_ko": a, "concepts": [cid], "concept_id": cid, "question_type": "calculation",
                      "aug": "calculation_v1_7", "basis": "generated_arithmetic",
@@ -842,7 +946,7 @@ def build(seed: int = 0) -> dict:
         "concepts_per_row": dict(collections.Counter(min(len(r["concepts"]), 3) for r in final)),
         "yes_no_all_training": {"yes": yes_all, "no": no_all},
         "answer_eojeol_mean": round(sum(len(r["answer_preserved_ko"].split()) for r in final) / len(final), 1),
-        "filters": dict(stats), "thresholds": {"eval_dice": EVAL_DICE, "eval_cosine": EVAL_COSINE,
+        "filters": dict(stats), "thresholds": {"eval_dice": EVAL_DICE, "eval_cosine": EVAL_COSINE, "judge_cosine": JUDGE_COSINE,
                                                "train_dice": TRAIN_DICE, "new_dice": NEW_DICE, "max_eojeol": MAX_EOJEOL},
         "sha256": hashlib.sha256(dest.read_bytes()).hexdigest(),
     }
@@ -868,12 +972,14 @@ def build_control(seed: int = 0) -> dict:
         rec = json.loads(f.read_text(encoding="utf-8"))
         for x in rec["items"]:
             s = x["source"]
-            cand.append({"qa_id": f"pc-{s['qa_id']}", "question_ko": x["question"].strip(),
+            cand.append({"qa_id": f"pc{x.get('variant', '')}-{s['qa_id']}", "question_ko": x["question"].strip(),
                          "answer_preserved_ko": x["answer"].strip(),
                          "concepts": [c for c in (s.get("concepts") or [s.get("concept_id")]) if c in names],
                          "concept_id": s.get("concept_id"), "question_type": s.get("question_type"),
                          "source_qa_id": s["qa_id"], "aug": "paraphrase_control_v1_7", "basis": "existing_row",
-                         "generator": rec["teacher"], "_kind": "para"})
+                         "generator": rec["teacher"],
+                         # same borderline treatment as B's judgment rows (leakcheck band)
+                         "_kind": "judge" if s.get("question_type") == "judgment" else "para"})
     kept = []
     for r in cand:
         p = rule_problems(r["question_ko"], r["answer_preserved_ko"], r["concepts"], names, "para")
@@ -881,7 +987,7 @@ def build_control(seed: int = 0) -> dict:
             stats["rule:" + p[0].split(":")[0][:40]] += 1
             continue
         kept.append(r)
-    out = isolate(kept, stats, check_train=False)
+    out = isolate(kept, stats, check_train=False, tag="C")
     random.Random(seed).shuffle(out)
     final = out[:n_b]
     stats["available"], stats["target_rows_B"] = len(out), n_b
@@ -898,7 +1004,7 @@ def build_control(seed: int = 0) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["coverage", "generate", "pairs", "verify", "build", "paraphrase", "build-control", "truths", "show-prompt"])
+    ap.add_argument("stage", choices=["coverage", "generate", "pairs", "verify", "build", "paraphrase", "build-control", "truths", "leakcheck", "paraphrase2", "show-prompt"])
     ap.add_argument("--model", default=None, help="default: claude-opus-5-5 (teacher), gpt-6.2-sol (verify)")
     ap.add_argument("--reasoning", default="medium")
     ap.add_argument("--workers", type=int, default=4)
@@ -916,6 +1022,10 @@ def main(argv=None) -> int:
         verify(model, args.workers, args.reasoning)
     elif args.stage == "paraphrase":
         paraphrase(model, args.workers, n=args.n)
+    elif args.stage == "paraphrase2":
+        paraphrase2(model, args.workers)
+    elif args.stage == "leakcheck":
+        leakcheck(model, args.workers)
     elif args.stage == "truths":
         truths(model, args.workers)
     elif args.stage == "build-control":

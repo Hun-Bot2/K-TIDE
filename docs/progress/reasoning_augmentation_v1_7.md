@@ -281,3 +281,70 @@ uv run pytest -q && uv run ruff check src tests   # then commit (push only when 
   `truths --workers 5` → `CODEX_HOME=~/.codex-urp verify` → `paraphrase --n 6500 --workers 5` →
   `build` → `build-control`. Before bundling, check: yes/no is about 50:50, calculation is about 5%,
   and C reaches B's row count. Then do the bundle steps in §6.
+
+## 8. Final data, 2026-12-12 ~03:00 (ready for RunPod)
+
+Steps after the usage limit reset:
+- `truths` finished all 40 chunks (394 true claims). Codex check: ok 319, fix 71, reject 4.
+- `paraphrase --n 6500` finished. It produced 219 chunks (5,469 sources), with none unparsed. That
+  is every source below the eval cosine guard.
+
+**Borderline yes/no rows.** Only 125 of the 390 usable true claims survived the build. The e5
+cosine guard removed 263 of them; their median similarity to the nearest eval question was 0.911.
+A hand-read of the pairs showed:
+- in 0.90–0.93, different claims on the same topic;
+- in 0.93–0.95, a mix that included the same claim reworded or with yes/no flipped;
+- at 0.95 and above, near-copies.
+
+Short yes/no questions score high on question form alone, so the guard was changed for judgment
+rows only:
+- rows at 0.93 and above are always dropped;
+- rows in [0.90, 0.93) are kept only if a new `leakcheck` stage says "different". In that stage
+  Claude (effort high) reads each row against its nearest eval question and answers "same" when in
+  doubt. Rows with no verdict are dropped.
+
+| Arm | Band rows | Different | Same |
+|---|---|---|---|
+| B | 506 | 278 | 225 |
+| C | 224 | 110 | 112 |
+
+The same rule is applied to C's judgment paraphrases. A hand-read of 15 "different" verdicts in B
+found topic overlap only (same subject, different claim).
+
+**Calculation.** The guard against near-copies of other new rows (`new_dice`) removed most
+calculation rows. One template with different numbers looks like a near-copy, but it is a different
+problem. Calculation rows are now exempt from `train_dice` and `new_dice`. Exact duplicates, eval
+character dice and the same-numbers guard still apply. The generator makes 10 rows per template:
+150 candidates, 113 kept.
+
+**Arm C top-up.** With the band rule, C had 2,394 rows, short of B's 2,525. A `paraphrase2` stage
+wrote a second, differently worded paraphrase for 250 existing rows. Each source's question has
+eval cosine below 0.88, and the new wording must differ from the first paraphrase. These rows get
+qa_id `pc2-…`; 210 of them are in the final C.
+
+**Final data:**
+
+| | B (v1.7 reasoning) | C (paraphrase control) |
+|---|---|---|
+| Rows | 2,525 | 2,525 |
+| Mean answer eojeol (max) | 21.5 (34) | 16.9 (30) |
+| Yes/no over all training data | 1,069 : 1,069 | 734 : 1,268 |
+| Calculation | 113 (4.5%) | — |
+| Concepts covered | 249 (min 4, median 17 per concept) | — |
+| Exact question overlap with the other arm | 0 | 0 |
+
+B by type: why 363, compare 254, limit 262, apply 307, formula 146, judgment 676, what-if 243,
+synthesis 122, definition 39, calculation 113. Concepts per row: 1 → 1,094, 2 → 894, 3 → 537.
+
+C cannot add new true claims, because it only re-expresses existing rows, so its yes/no ratio stays
+near the original. Comparing B with C therefore tests the whole v1.7 package: thinking types,
+yes/no balance and calculation, against the same number of re-expressed rows. It does not isolate
+thinking-type diversity alone.
+
+Superseded builds were moved aside, not deleted: `rejected_build_pre_truths/`,
+`rejected_build_pre_leakcheck/`, `rejected_build_leak_pending/` and `rejected_build_calc_dice/`.
+
+**Bundle and next steps.**
+- `ktide_bundle_reason_v1_7.zip`: 90 files, `split_check` passed, sha256 `8b6ec183…628ee`.
+- Uploaded to HF `bundles/`, and the SHA is pinned in `notebooks/2026-12-11/reason_v1_7.ipynb`.
+- Next: RunPod, arms B and C (`RUNPOD.md`), then the evaluation steps 6–8 in §6.

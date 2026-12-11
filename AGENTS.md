@@ -21,7 +21,7 @@
   1단계(지식) = 공개 ML/NLP QA를 재작성 없이 그대로 학습(`ktide.train_data.stage1_pool`, 약 20K),
   2단계(형식) = 과제 QA로 한국어 40어절 이하 형식 복원. Full fine-tuning과 LoRA를 같은 데이터로 비교한다.
   추론 시 반복 샘플링은 교수님 노트북(단일 greedy)에서 불가하므로, 쓴다면 학습 데이터 구축 단계에서만 쓴다.
-- **진행 중(2026-12-11): v1.7 사고 유형 보강 실험(arm B/C vs A0).** 인계 상태와 남은 단계는 `docs/progress/reasoning_augmentation_v1_7.md` §6.
+- **진행 중(2026-12-11): v1.7 사고 유형 보강 실험(arm B/C vs A0).** 데이터·번들 완료(§8), RunPod 학습 대기. 남은 단계는 `docs/progress/reasoning_augmentation_v1_7.md` §6 5–8.
 - 공개 데이터는 라이선스가 학습·모델 공개를 허용하는 것만 쓰고(`docs/research/dataset_audit.md`), 출처를 행마다 남긴다.
   새 외부 데이터 원천 추가와 규모 확대(예: 100K)는 사용자 승인 후에 한다.
 - **최우선 목표(2026-12-10 사용자 결정): 과제 만점과 Hall of Fame.** 기존 방법이나 평가 체계를 지키는 것은 목적이 아니다.
