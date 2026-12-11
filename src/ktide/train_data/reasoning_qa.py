@@ -429,6 +429,60 @@ VERIFY_PROMPT = """당신은 NLP 과목의 검토자입니다. 아래 [근거]�
 """
 
 
+TRUTH_PROMPT = """당신은 NLP 과목의 출제자입니다. 아래 각 개념마다, 답이 "그렇다."인 예/아니오 질문을 {k}개씩 만드세요.
+
+목적: 학습 데이터의 예/아니오 질문은 거짓 명제(답 "아니다.")가 많아, 모델이 참인 명제까지 "아니다."로 답하는 경향이 있습니다.
+그래서 **참이지만 언뜻 틀려 보이거나, 학생들이 흔히 부정하는 명제**를 묻습니다.
+
+규칙:
+- 명제는 아래 근거로 확인되는 참이어야 합니다. 조건이 있어야 참이면 그 조건을 질문에 명시합니다. 근거에 없는 사실을 지어내지 않습니다.
+- 반직관적인 참, 경계 사례에서의 참, 흔한 오해의 반대편, 두 개념 사이의 관계에 대한 참 등 다양하게. 한 개념의 질문끼리 같은 내용을 반복하지 않습니다.
+- 질문 끝맺음을 다양하게(~인가?, ~할 수 있는가?, ~가 맞는가?, ~라고 볼 수 있는가?, ~되는가? 등). 물음표로 끝납니다.
+- 답은 "그렇다."로 시작하고 이유를 한국어 평서형 1~2문장으로, 전체 15~30어절. 결론을 뒤집는 "하지만 아니다" 식 답은 쓰지 않습니다.
+- 전문 용어는 영어 원어(Tokenization, Embedding, Attention 등). "강의/슬라이드/교재"를 언급하지 않습니다.
+
+출력은 마크다운 없이 순수 JSON 배열만:
+[{"concept_id": "...", "question": "...", "answer": "그렇다. ..."}]
+
+개념과 근거:
+"""
+
+
+def truths(model: str, workers: int, n: int = 400, k: int = 2, batch: int = 5) -> None:
+    """Independent true claims (answer "그렇다.") for the concepts with the most "아니다." rows, to bring
+    the yes/no ratio of all training data toward 50:50 (minimal-pair partners alone ran short)."""
+    import collections
+
+    from ktide.judge import extract_json_array
+
+    out = OUT / "truths"
+    out.mkdir(parents=True, exist_ok=True)
+    cs = cards()
+    no = collections.Counter(r.get("concept_id") for r in train_rows() if NO.match(r.get("answer_preserved_ko", "")))
+    cids = [c for c, _ in no.most_common() if c in cs][: n // k]
+    chunks = [cids[i:i + batch] for i in range(0, len(cids), batch)]
+
+    def run(args):
+        j, chunk = args
+        dest = out / f"chunk_{j:03d}.json"
+        if dest.exists():
+            return
+        body = "\n\n".join(f"[{c}] {card_text(cs[c])}" for c in chunk)
+        raw = call_claude_batch(TRUTH_PROMPT.replace("{k}", str(k)) + body, model, "high")
+        try:
+            items = [x for x in extract_json_array(raw["text"]) if x.get("concept_id") in chunk]
+        except (ValueError, json.JSONDecodeError):
+            print("unparsed chunk", j)
+            return
+        dest.write_text(json.dumps({"teacher": {"tool": "claude-code", "model": model, "effort": "high"},
+                                    "concepts": chunk, "items": items}, ensure_ascii=False, indent=1), encoding="utf-8")
+        print("ok chunk", j, len(items))
+
+    print(len(cids), "concepts,", len(chunks), "calls")
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        list(ex.map(run, enumerate(chunks)))
+
+
 def verify(model: str, workers: int, reasoning: str) -> None:
     from ktide.judge import extract_json_array
 
@@ -454,6 +508,14 @@ def verify(model: str, workers: int, reasoning: str) -> None:
         rec = json.loads(f.read_text(encoding="utf-8"))
         cids = sorted({x["source"]["concept_id"] for x in rec["items"] if x["source"].get("concept_id") in cs})
         ev = "\n".join(f"[{x}] {cs[x].get('core_answer_ko', '')} {cs[x].get('misconceptions_ko', '')}" for x in cids)
+        items = "\n\n".join(f"[idx] {i}\n[질문] {x['question']}\n[답] {x['answer']}" for i, x in enumerate(rec["items"]))
+        jobs.append((dest, VERIFY_PROMPT.replace("{evidence}", ev).replace("{items}", items)))
+    for f in sorted((OUT / "truths").glob("chunk_*.json")):
+        dest = out / f"truths__{f.stem}.json"
+        if dest.exists():
+            continue
+        rec = json.loads(f.read_text(encoding="utf-8"))
+        ev = "\n".join(f"[{x}] {card_text(cs[x])}" for x in rec["concepts"] if x in cs)
         items = "\n\n".join(f"[idx] {i}\n[질문] {x['question']}\n[답] {x['answer']}" for i, x in enumerate(rec["items"]))
         jobs.append((dest, VERIFY_PROMPT.replace("{evidence}", ev).replace("{items}", items)))
 
@@ -491,7 +553,7 @@ PARA_PROMPT = """아래 각 항목은 NLP 학습용 질문·답입니다. 각 �
 PARA = OUT / "paraphrase_control"
 
 
-def paraphrase(model: str, workers: int, n: int = 4000, batch: int = 25) -> None:
+def paraphrase(model: str, workers: int, n: int = 4000, batch: int = 25, first: int = 4000) -> None:
     """Arm C: same row count as v1.7, but only re-expressions of existing rows (no new types,
     no new facts). Separates the effect of thinking-type diversity from more rows/steps."""
     import random
@@ -505,11 +567,19 @@ def paraphrase(model: str, workers: int, n: int = 4000, batch: int = 25) -> None
     by: dict = {}
     for r in rows:
         by.setdefault(r.get("concept_id"), []).append(r)
-    pick = []
-    while len(pick) < n and any(by.values()):
+    order = []
+    while any(by.values()):
         for k in list(by):
-            if by[k] and len(pick) < n:
-                pick.append(by[k].pop())
+            if by[k]:
+                order.append(by[k].pop())
+    # the first `first` rows are the original 2026-12-11 selection (chunks 0..159 already exist);
+    # rows beyond it are only taken when the source itself is below the eval cosine guard, since
+    # paraphrases of eval-near sources are removed by build-control anyway (57% of the first batch).
+    pick = order[:first]
+    if n > first:
+        rest = order[first:]
+        cos = (embed([r["question_ko"] for r in rest]) @ embed(eval_questions()).T).max(dim=1).values.tolist()
+        pick += [r for r, c in zip(rest, cos, strict=True) if c < EVAL_COSINE][:n - first]
     chunks = [pick[i:i + batch] for i in range(0, len(pick), batch)]
 
     def run(args):
@@ -541,7 +611,11 @@ def paraphrase(model: str, workers: int, n: int = 4000, batch: int = 25) -> None
 MAX_EOJEOL = 35
 SOURCE_TALK = re.compile(r"(강의|슬라이드|그림|교재|위 내용|위의 내용|본문에서)")
 EVAL_DICE = 0.6      # any evaluation question (Dev/test/Gold/Basic/Challenge)
-EVAL_COSINE = 0.85   # multilingual-e5-small, any evaluation question
+# multilingual-e5-small, any evaluation question. Calibrated 2026-12-11: unrelated NLP question pairs
+# score ~0.79 (median), known paraphrase pairs 0.896 at the 5th percentile; 0.85 removed 3,867 of
+# 3,676+ candidates (almost everything on the same topic), so 0.90 = "as close as 95% of paraphrases".
+EVAL_COSINE = 0.90
+NUMS = re.compile(r"\d+(?:\.\d+)?")
 TRAIN_DICE = 0.8     # existing training questions (judgment rows exempt: pairs are near-copies by design)
 NEW_DICE = 0.8       # within the new rows (judgment rows exempt)
 DIAG_SETS = [Path("My-TEST/answer_key.json"), Path("My-TEST/challenge100/answer_key.json")]
@@ -602,12 +676,13 @@ def isolate(kept: list[dict], stats, check_train: bool) -> list[dict]:
 
     evq = eval_questions()
     ev_tri = [tri(q) for q in evq]
-    cos = (embed([r["question_ko"] for r in kept]) @ embed(evq).T).max(dim=1).values.tolist()
+    best = (embed([r["question_ko"] for r in kept]) @ embed(evq).T).max(dim=1)
+    cos, near = best.values.tolist(), best.indices.tolist()
     old = train_rows()
     tr_tri = [tri(r["question_ko"]) for r in old] if check_train else []
     seen = {norm(r["question_ko"]) for r in old}
     out, new_tri = [], []
-    for r, c in zip(kept, cos, strict=True):
+    for r, c, j in zip(kept, cos, near, strict=True):
         q = r["question_ko"]
         g = tri(q)
         if norm(q) in seen:
@@ -616,7 +691,13 @@ def isolate(kept: list[dict], stats, check_train: bool) -> list[dict]:
         if max(dice(g, x) for x in ev_tri) >= EVAL_DICE:
             stats["eval_dice"] += 1
             continue
-        if c >= EVAL_COSINE:
+        if r.get("_kind") == "calc":
+            # same formula with other numbers is practice, not a leak: e5 scores those >= 0.9 (147/176);
+            # a leak is the same numbers as the closest evaluation question
+            if NUMS.findall(q) and sorted(NUMS.findall(q)) == sorted(NUMS.findall(evq[j])):
+                stats["eval_calc_same_numbers"] += 1
+                continue
+        elif c >= EVAL_COSINE:
             stats["eval_cosine"] += 1
             continue
         if check_train and r.get("_kind") != "judge":
@@ -696,7 +777,27 @@ def build(seed: int = 0) -> dict:
                 "aug": "pair_partner_v1_7", "basis": "existing_false_claim", "generator": rec["teacher"],
                 "verify": {"tool": "codex", "verdict": r["verdict"]}, "_kind": "judge",
             })
-    for g, cid, q, a in calc_rows(12, 17):
+    for f in sorted((OUT / "truths").glob("chunk_*.json")):
+        rec = json.loads(f.read_text(encoding="utf-8"))
+        v = verdicts(OUT / "verify" / f"truths__{f.stem}.json")
+        if v is None:
+            stats["truth_unverified_files"] += 1
+            continue
+        for i, x in enumerate(rec["items"]):
+            r = v.get(i)
+            if not r or r.get("verdict") not in ("ok", "fix"):
+                stats[f"truth_{(r or {}).get('verdict', 'missing')}"] += 1
+                continue
+            a = (r.get("fixed_answer") or x["answer"]) if r["verdict"] == "fix" else x["answer"]
+            cid = x["concept_id"]
+            partners.append({
+                "qa_id": f"r7t-{f.stem[-3:]}-{i}", "question_ko": x["question"].strip(), "answer_preserved_ko": a.strip(),
+                "concepts": [cid] if cid in names else [], "concept_id": cid, "question_type": "judgment",
+                "verdict": "yes", "pair_role": "true_claim", "aug": "true_claim_v1_7", "basis": "concept_card",
+                "generator": rec["teacher"], "verify": {"tool": "codex", "verdict": r["verdict"]}, "_kind": "judge",
+            })
+    # calculation about 5% of the new rows (user plan); 8 per generator gives ~120 before filters
+    for g, cid, q, a in calc_rows(8, 17):
         cand.append({"qa_id": f"r7c-{g[2:]}-{len([c for c in cand if c['_kind'] == 'calc'])}", "question_ko": q,
                      "answer_preserved_ko": a, "concepts": [cid], "concept_id": cid, "question_type": "calculation",
                      "aug": "calculation_v1_7", "basis": "generated_arithmetic",
@@ -707,7 +808,7 @@ def build(seed: int = 0) -> dict:
     kept = []
     for r in cand + partners:
         p = rule_problems(r["question_ko"], r["answer_preserved_ko"], r["concepts"], names, r["_kind"])
-        if r.get("pair_role") == "true" and not YES.match(r["answer_preserved_ko"]):
+        if r.get("pair_role") in ("true", "true_partner", "true_claim") and not YES.match(r["answer_preserved_ko"]):
             p.append("true pair must start with 그렇다")
         if r.get("pair_role") == "false" and not NO.match(r["answer_preserved_ko"]):
             p.append("false pair must start with 아니다")
@@ -722,10 +823,10 @@ def build(seed: int = 0) -> dict:
     old = train_rows()
     yes = sum(bool(YES.match(r.get("answer_preserved_ko", ""))) for r in old)
     no = sum(bool(NO.match(r.get("answer_preserved_ko", ""))) for r in old)
-    main_rows = [r for r in out if r.get("pair_role") != "true_partner"]
+    main_rows = [r for r in out if r.get("pair_role") not in ("true_partner", "true_claim")]
     yes += sum(bool(YES.match(r["answer_preserved_ko"])) for r in main_rows)
     no += sum(bool(NO.match(r["answer_preserved_ko"])) for r in main_rows)
-    pool = [r for r in out if r.get("pair_role") == "true_partner"]
+    pool = [r for r in out if r.get("pair_role") in ("true_partner", "true_claim")]
     random.Random(seed).shuffle(pool)
     take = pool[:max(0, no - yes)]
     final = main_rows + take
@@ -797,11 +898,12 @@ def build_control(seed: int = 0) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("stage", choices=["coverage", "generate", "pairs", "verify", "build", "paraphrase", "build-control", "show-prompt"])
+    ap.add_argument("stage", choices=["coverage", "generate", "pairs", "verify", "build", "paraphrase", "build-control", "truths", "show-prompt"])
     ap.add_argument("--model", default=None, help="default: claude-opus-5-5 (teacher), gpt-6.2-sol (verify)")
     ap.add_argument("--reasoning", default="medium")
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--only", nargs="*", help="concept ids (pilot)")
+    ap.add_argument("--n", type=int, default=4000, help="paraphrase: source rows")
     args = ap.parse_args(argv)
     model = args.model or ("gpt-6.2-sol" if args.stage == "verify" else "claude-opus-5-5")
     if args.stage == "coverage":
@@ -813,7 +915,9 @@ def main(argv=None) -> int:
     elif args.stage == "verify":
         verify(model, args.workers, args.reasoning)
     elif args.stage == "paraphrase":
-        paraphrase(model, args.workers)
+        paraphrase(model, args.workers, n=args.n)
+    elif args.stage == "truths":
+        truths(model, args.workers)
     elif args.stage == "build-control":
         print(json.dumps(build_control(), ensure_ascii=False, indent=1))
     elif args.stage == "build":

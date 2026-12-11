@@ -182,6 +182,16 @@ and Challenge make them development sets; Gold and test_unseen stay the final ch
   Fixes after the pilot: related concepts widened (neighbouring pages, same domain) because some
   cards cite one page only; a rule against reusing the same lecture example across items.
 
+- 2026-12-11 21:25: per-concept generation finished for all 249 concepts (199 existing + 50 new);
+  zero failed calls after the resume. Codex checked 229 concepts (3,349 rows): 1,844 ok (55%),
+  1,381 fixed (41%), 124 rejected (4%). A sample of fixes shows mostly precision edits (claims
+  that hold only under unstated conditions were qualified), not factual reversals. The second
+  Codex account hit its quota at that point; the last 20 concepts are checked after the reset,
+  because `build` skips unverified files and those concepts (e.g. word2vec, vanishing gradient)
+  should not be dropped.
+- Decision (user, 2026-12-11): keep the two-model pipeline (Claude writes, Codex checks) rather
+  than a single-model pipeline, so that errors one model finds plausible are caught by the other.
+
 ## 6. Handoff to Codex (2026-12-11 20:45 KST)
 
 Claude Code stopped here at the user's request. Every stage below skips files that already exist,
@@ -250,3 +260,24 @@ uv run pytest -q && uv run ruff check src tests   # then commit (push only when 
 8. Decision rule (§4): B replaces A0 if P(B > A0) ≥ 0.9 on Basic + Challenge (220 items, Claude
    judge, correct rate) and Gold does not drop. Report B vs C to separate diversity from quantity.
    Judge Gold and test_unseen once, for the chosen model only.
+
+## 7. State at 2026-12-12 ~00:30 (Claude usage limit reached)
+
+- All 249 concepts generated and Codex-checked.
+- First build was rejected and moved to `rejected_build_cos085/`: an e5 cosine threshold of 0.85 left
+  27 rows. Recalibrated to 0.90. At that threshold, unrelated question pairs have a median of 0.79,
+  and known paraphrases have a 5th percentile of 0.896.
+- Calculation rows are exempt from the cosine guard, because the same formula with different numbers
+  is not a leak. A calculation row is dropped only when its numbers match the nearest eval question.
+  The generator now makes 8 rows per formula type, which keeps calculation at about 5%.
+- The build at 0.90, before these fixes, gave B = 2,073 rows. Yes/no over all training data was
+  770:1020 with every partner used, so a `truths` stage was added: independent true claims for the
+  concepts with the most "아니다" rows. Pilot quality was good.
+- Unfinished, because Claude calls failed (usage limit):
+  - `truths`: 9/40 chunks made, all 9 Codex-checked.
+  - Extended `paraphrase --n 6500`: 183 of ~250 chunks; extra sources are limited to those with
+    cosine < 0.90.
+- Resume both (they skip existing files), then rebuild:
+  `truths --workers 5` → `CODEX_HOME=~/.codex-urp verify` → `paraphrase --n 6500 --workers 5` →
+  `build` → `build-control`. Before bundling, check: yes/no is about 50:50, calculation is about 5%,
+  and C reaches B's row count. Then do the bundle steps in §6.
