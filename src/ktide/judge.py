@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -100,6 +101,41 @@ def call_claude(prompt: str, system_prompt: str, judge_input: str, model: str | 
             "returncode": proc.returncode,
             "text": text,
             "cli_meta": meta,
+            "stderr_tail": proc.stderr[-4000:],
+        }
+
+
+def call_claude_batch(prompt: str, model: str | None, effort: str | None) -> dict:
+    """Headless ``claude -p`` for the batched eval judges: the whole prompt goes to stdin, with a
+    one-line system prompt, no tools, no MCP servers, no user/project settings or memory, and an
+    empty working dir, so the judge sees only the prompt (same isolation as ``call_codex``).
+    CLAUDECODE is removed from the environment so this also runs from inside Claude Code."""
+    env = {k: v for k, v in os.environ.items() if k not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")}
+    with tempfile.TemporaryDirectory() as tmp:
+        cmd = [
+            "claude", "-p", "--output-format", "json",
+            "--system-prompt", "지시에 따라 채점하고 요청한 JSON만 출력한다.",
+            "--tools", "", "--strict-mcp-config", "--setting-sources", "",
+        ]
+        if model:
+            cmd += ["--model", model]
+        if effort:
+            cmd += ["--effort", effort]
+        proc = subprocess.run(
+            cmd, input=prompt, capture_output=True, text=True, cwd=tmp, env=env, check=False
+        )
+        text, meta = proc.stdout, None
+        try:
+            meta = json.loads(proc.stdout)
+            text = meta.get("result", "")
+        except json.JSONDecodeError:
+            pass
+        return {
+            "backend": "claude",
+            "command": cmd,
+            "returncode": proc.returncode,
+            "text": text,
+            "cost_usd": (meta or {}).get("total_cost_usd"),
             "stderr_tail": proc.stderr[-4000:],
         }
 

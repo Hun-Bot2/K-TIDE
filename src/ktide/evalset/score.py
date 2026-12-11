@@ -30,7 +30,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import mean, pstdev
 
-from ktide.judge import call_codex, extract_json_array
+from ktide.judge import call_claude_batch, call_codex, extract_json_array
 from ktide.metrics import WORD_LIMIT, answer_metrics
 from ktide.professor import REPO_ROOT, load_professor_notebook
 
@@ -117,6 +117,13 @@ def batches(seq, n):
 
 
 WORKERS = 1  # set from --workers; concurrent Codex calls per pass
+BACKEND = "codex"  # set from --backend
+
+
+def call_judge(prompt, model, reasoning):
+    if BACKEND == "claude":
+        return call_claude_batch(prompt, model, reasoning)
+    return call_codex(prompt, model, reasoning)
 
 
 def pmap(fn, chunks):
@@ -136,7 +143,7 @@ def rubric_pass(rows, system_prompt, batch, model, reasoning):
 
     def call(chunk):
         body = "\n\n".join(f"[질문] {r['question']}\n[답변] {r['answer']}" for r in chunk)
-        return call_codex(f"{system_prompt.rstrip()}\n\n{body}\n", model, reasoning)
+        return call_judge(f"{system_prompt.rstrip()}\n\n{body}\n", model, reasoning)
 
     for chunk, raw in zip(chunks, pmap(call, chunks), strict=True):
         try:
@@ -173,7 +180,7 @@ def ref_pass(rows, items, batch, model, reasoning):
             f"[모델 답변] {r['answer']}"
             for r in chunk
         )
-        return call_codex(REF_PROMPT + body, model, reasoning)
+        return call_judge(REF_PROMPT + body, model, reasoning)
 
     for chunk, raw in zip(chunks, pmap(call, chunks), strict=True):
         try:
@@ -238,8 +245,14 @@ def main(argv=None):
     ap.add_argument("run_dir", type=Path)
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--batch", type=int, default=20)
-    ap.add_argument("--model", default="gpt-6.2-sol")
-    ap.add_argument("--reasoning", default="medium")
+    ap.add_argument(
+        "--backend",
+        choices=["codex", "claude"],
+        default="codex",
+        help="judge CLI; claude results get a _claude file suffix so Codex results stay separate",
+    )
+    ap.add_argument("--model", default=None, help="default: gpt-6.2-sol (codex), claude-opus-5-5")
+    ap.add_argument("--reasoning", default="medium", help="Codex reasoning or Claude --effort")
     ap.add_argument("--skip-rubric", action="store_true")
     ap.add_argument("--skip-ref", action="store_true")
     ap.add_argument("--workers", type=int, default=4, help="concurrent Codex calls")
@@ -258,8 +271,12 @@ def main(argv=None):
         "--rules-only", action="store_true", help="rule-based metrics only (no LLM judge calls)"
     )
     args = ap.parse_args(argv)
-    global WORKERS
+    global WORKERS, BACKEND
     WORKERS = args.workers
+    BACKEND = args.backend
+    if args.model is None:
+        args.model = "claude-opus-5-5" if args.backend == "claude" else "gpt-6.2-sol"
+    tag = "" if args.backend == "codex" else f"_{args.backend}"
 
     run = args.run_dir
     items = load_eval(args.key_points)
@@ -290,7 +307,7 @@ def main(argv=None):
     rubric_prompt = nb.research_eval_system_prompt if word_only else nb.eval_system_prompt
     meta = {
         "format_policy": "word_limit_only" if word_only else "legacy",
-        "judge": {"tool": "codex", "model": args.model, "reasoning": args.reasoning},
+        "judge": {"tool": args.backend, "model": args.model, "reasoning": args.reasoning},
         "repeats": args.repeats,
         "batch": args.batch,
         "n_items": len(rows),
@@ -303,13 +320,13 @@ def main(argv=None):
     rubric_runs, ref_runs = [], []
     for k in range(1, args.repeats + 1):
         if not args.skip_rubric:
-            path = run / f"eval_rubric{suffix}_r{k}.json"
+            path = run / f"eval_rubric{suffix}{tag}_r{k}.json"
             rubric_runs.append(resume_pass(
                 path, judge_rows,
                 lambda rows: rubric_pass(rows, rubric_prompt, args.batch, args.model, args.reasoning),
             ))
         if not args.skip_ref:
-            path = run / f"eval_ref{suffix}{kp}_r{k}.json"
+            path = run / f"eval_ref{suffix}{kp}{tag}_r{k}.json"
             ref_runs.append(resume_pass(
                 path, judge_rows,
                 lambda rows: ref_pass(rows, items, args.batch, args.model, args.reasoning),
@@ -422,7 +439,14 @@ def main(argv=None):
             for (section, key), fn in value_fns.items()
         },
     }
-    out_name = f"eval_metrics_{GOLD_SPLIT}.json" if split == GOLD_SPLIT else f"eval_metrics{kp}.json"
+    # Dev (or all items) keeps the historical name; any other split gets its own file so it never
+    # overwrites the Dev metrics
+    other = f"_{split}" if split not in (None, SLICE_SPLIT) else ""
+    out_name = (
+        f"eval_metrics_{GOLD_SPLIT}{tag}.json"
+        if split == GOLD_SPLIT
+        else f"eval_metrics{other}{kp}{tag}.json"
+    )
     (run / out_name).write_text(json.dumps(metrics, ensure_ascii=False, indent=1), encoding="utf-8")
     summary = {
         "rubric_total": metrics.get("rubric", {}).get("total", {}).get("split"),
@@ -433,8 +457,8 @@ def main(argv=None):
         "source_mention_rate": metrics["rules"]["source_mention_rate"].get("all"),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=1))
-    if split == GOLD_SPLIT:
-        print(f"Gold QA metrics: {run / out_name} (not sent to W&B)")
+    if split == GOLD_SPLIT or other or tag:
+        print(f"metrics: {run / out_name} (not sent to W&B)")
         return
     from ktide.tracking import record
 

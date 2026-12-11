@@ -57,3 +57,6 @@ __MACOSX/
 *.synctex.gz
 *.bbl
 *.blg
+
+# user-written private test set (questions + answer key)
+/My-TEST/
