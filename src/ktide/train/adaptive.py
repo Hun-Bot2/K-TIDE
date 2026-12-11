@@ -37,6 +37,7 @@ import shutil
 import time
 from pathlib import Path
 
+from ktide.train.sft import new_run_id
 from ktide.train.task_metric import paired_bootstrap, summarize
 
 DEFAULTS = {
@@ -204,7 +205,7 @@ class Run:
 
             os.environ["WANDB_LOG_MODEL"] = "false"
             os.environ["WANDB_WATCH"] = "false"
-            hist.setdefault("wandb_id", wandb.util.generate_id())
+            hist.setdefault("wandb_id", new_run_id())  # wandb.util.generate_id is gone in new wandb
             wb = wandb.init(project=plan["wandb"].get("project", "K-TIDE"),
                             entity=plan["wandb"].get("entity"), group=plan["wandb"].get("group"),
                             name=f"{plan['name']} · {arm['name']}", id=hist["wandb_id"],
