@@ -348,3 +348,37 @@ Superseded builds were moved aside, not deleted: `rejected_build_pre_truths/`,
 - `ktide_bundle_reason_v1_7.zip`: 90 files, `split_check` passed, sha256 `8b6ec183…628ee`.
 - Uploaded to HF `bundles/`, and the SHA is pinned in `notebooks/2026-12-11/reason_v1_7.ipynb`.
 - Next: RunPod, arms B and C (`RUNPOD.md`), then the evaluation steps 6–8 in §6.
+
+## 9. Result: B does not replace A0 (2026-12-12)
+
+Training (one A40, 06:41–10:25 UTC for both arms, same recipe as A0):
+
+| | e1 | e2 | e3 | e4 | e5 | e6 | e7 | e8 | e9 | e10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| B | 0.2750 | 0.2992 | 0.3040 | 0.3075 | 0.3028 | 0.3090 | 0.3042 | 0.3117 | **0.3150** | 0.3111 (cooldown) |
+| C | 0.2667 | 0.3002 | 0.3025 | 0.3015 | 0.3051 | 0.3086 | 0.3024 | 0.2975 | **0.3134** (cooldown) | |
+
+Proxy (Dev) per epoch; A0 peaked at 0.3166.
+
+Claude judge (Opus 5.5, reference + key points). Dev picked one candidate per arm (B e9, C e9).
+Counts are correct answers; P is the paired bootstrap probability of beating A0 (10,000 resamples).
+
+| Set | A0 | B e9 | P(B>A0) | C e9 | P(C>A0) |
+|---|---|---|---|---|---|
+| Dev (156) | **99** | 95 | 0.16 | 92 | 0.04 |
+| Gold (120) | **60** | 46 | 0.01 | 53 | 0.09 |
+| test_unseen (50) | 28 | **29** | 0.59 | 27 | 0.24 |
+| Basic (120) | **58** | 53 | 0.19 | 52 | 0.13 |
+| Challenge (100) | **15** | 13 | 0.28 | **15** | 0.45 |
+| Basic + Challenge, partial = 0.5 | **104.5** | 94.0 | 0.05 | 96.5 | 0.11 |
+
+Decision rule (§4): B replaces A0 only if P(B > A0) ≥ 0.9 on Basic + Challenge and Gold does not
+drop. Neither condition holds; A0 stays the submission candidate.
+
+Reading:
+- Adding 2,525 rows lowered scores in both arms, B and C alike. Gold fell most in B (−14).
+- B is not better than C on the diagnostic sets, which were written to target the new
+  thinking types. In this setup, the v1.7 thinking-type rows did not transfer to those questions.
+- Possible causes (not tested): the new rows dilute the existing answer style, since B answers
+  average 21.5 eojeol and C answers 16.9; the longer runs (B best at e9 vs A0 e6) add
+  forgetting; or 1.5B capacity limits how much reasoning-form data helps.
