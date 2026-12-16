@@ -96,6 +96,12 @@ def main(argv: list[str] | None = None) -> Path:
         help="JSON array of {question_id, question}; default = professor public set",
     )
     ap.add_argument("--tag", default=None)
+    ap.add_argument(
+        "--notebook-prompt",
+        action="store_true",
+        help="use the notebook's own SYSTEM_PROMPT unchanged (the submission condition) instead "
+        "of the 40-eojeol research prompt",
+    )
     ap.add_argument("--notes", default="")
     args = ap.parse_args(argv)
 
@@ -121,7 +127,7 @@ def main(argv: list[str] | None = None) -> Path:
     print(f"[run] {out}")
 
     load_model = nb.fn("load_model")
-    system_prompt = nb.research_system_prompt
+    system_prompt = nb.system_prompt if args.notebook_prompt else nb.research_system_prompt
     nb.namespace["SYSTEM_PROMPT"] = system_prompt
     answer_questions = nb.fn("answer_questions")
     max_new_tokens = nb.constants["MAX_NEW_TOKENS"]
@@ -149,7 +155,7 @@ def main(argv: list[str] | None = None) -> Path:
             "professor_notebook_sha256": nb.sha256,
             "system_prompt": system_prompt,
             "word_limit_eojeol": WORD_LIMIT,
-            "format_policy": "word_limit_only",
+            "format_policy": "notebook_prompt" if args.notebook_prompt else "word_limit_only",
             "max_new_tokens": max_new_tokens,
             "batch_size": nb.constants["BATCH_SIZE"],
             "device": device,
