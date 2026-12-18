@@ -1,5 +1,7 @@
 # K-TIDE 기법 보고서: 지금까지 시도한 방법과 결과 (2026-11-24 ~ 2026-12-12)
 
+> **12-14 ~ 12-18 후속(v1.8 R, v2.0 재표현, ABR 가중치 병합 = 최종 제출, Dev3, 오답 노트 E): `docs/progress/v2_0_final.md`.**
+
 작성 2026-12-12. 실행해서 기록된 수치만 쓴다. 문항, 참조 답, 모델 답변 원문은 넣지 않는다(집계 수치만).
 출처: `docs/progress/*.md`, `docs/research/*.md`, `docs/decisions/`, 실험 로그
 `docs/progress/reasoning_augmentation_v1_7.md`. 각 절 끝에 근거 문서를 적는다.

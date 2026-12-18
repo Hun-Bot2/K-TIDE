@@ -85,12 +85,12 @@ def main(argv=None):
             if f.name == "config.json" or (
                 f.name.startswith("model") and f.suffix in {".safetensors", ".json"}
             ):
-                shutil.copy2(f, folder / f.name)
+                shutil.copyfile(f, folder / f.name)
     if args.model_only:
         print(json.dumps({"merged_model": str(folder), "weights_from": str(weights_dir)}))
         return
     for name in COPY_FROM_BASE:
-        shutil.copy2(base_dir / name, folder / name)
+        shutil.copyfile(base_dir / name, folder / name)
     for f in folder.iterdir():  # keep only files the evaluation notebook accepts
         if f.name not in {
             "config.json",

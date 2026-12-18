@@ -22,6 +22,7 @@
   2단계(형식) = 과제 QA로 한국어 40어절 이하 형식 복원. Full fine-tuning과 LoRA를 같은 데이터로 비교한다.
   추론 시 반복 샘플링은 교수님 노트북(단일 greedy)에서 불가하므로, 쓴다면 학습 데이터 구축 단계에서만 쓴다.
 - **완료(2026-12-12): v1.7 사고 유형 보강 실험(arm B/C vs A0).** B와 C 모두 A0를 넘지 못해 A0를 유지한다(`docs/progress/reasoning_augmentation_v1_7.md` §9). 기법 전체 정리는 `TECHNIQUES_REPORT.md`, Base 대비 A0 비교는 `README.md`.
+- **완료(2026-12-18): 최종 모델 ABR** = (v2.0 A_e8 + v2.0 B_e1 + R)/3 가중치 평균, HF model repo commit `1b3289d2`. 오답 노트 E와 ABR+E는 Dev3 sealed에서 기준 미달로 미채택. 정리: `docs/progress/v2_0_final.md`.
 - 공개 데이터는 라이선스가 학습·모델 공개를 허용하는 것만 쓰고(`docs/research/dataset_audit.md`), 출처를 행마다 남긴다.
   새 외부 데이터 원천 추가와 규모 확대(예: 100K)는 사용자 승인 후에 한다.
 - **최우선 목표(2026-12-10 사용자 결정): 과제 만점과 Hall of Fame.** 기존 방법이나 평가 체계를 지키는 것은 목적이 아니다.
