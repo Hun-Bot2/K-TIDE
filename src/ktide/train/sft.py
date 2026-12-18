@@ -114,6 +114,12 @@ def parse(argv=None):
         "training seed",
     )
     ap.add_argument("--precision", choices=["auto", "fp16", "bf16"], default="auto")
+    ap.add_argument(
+        "--no-epoch-checkpoints",
+        dest="epoch_checkpoints",
+        action="store_false",
+        help="do not save a checkpoint (LoRA: adapter only) at the end of every epoch",
+    )
     ap.add_argument("--max-steps", type=int, default=-1, help="smoke test: stop after N steps")
     ap.add_argument("--report-to", choices=["none", "wandb"], default="none")
     ap.add_argument("--track", choices=list(PLACEMENT), default="research")
@@ -421,7 +427,8 @@ def main(argv=None):
         weight_decay=0.0,
         logging_steps=1,
         eval_strategy="epoch" if val and args.max_steps <= 0 else "no",
-        save_strategy="no",
+        save_strategy="epoch" if args.epoch_checkpoints and args.max_steps <= 0 else "no",
+        save_only_model=True,
         report_to=["wandb"] if run else [],
         seed=args.seed,
         fp16=precision == "fp16",

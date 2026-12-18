@@ -88,3 +88,17 @@
 
 - HF dataset `HunBot/K-TIDE-Dataset`: `bundles/ktide_bundle_v20*.zip`, `results/v20/`, `results/v20_A|B/models/`, `results/hof_v2/`, `results/v1_9/`, `results/paper_v2/`.
 - 비공개 작업 기록: `data_private/train/assignment_v2_0/PLAN.md`, `data_private/evalset/dev3/PLAN.md`.
+
+## 모델 이름 (2026-12-18 사용자 결정)
+
+공개 문서(모델 카드, Dataset 카드)는 아래 이름을 쓴다. 파일·폴더·HF 경로는 내부 ID 그대로 둔다(제출 노트북과 기록이 경로에 묶여 있음).
+
+| 이름 | 내부 ID | 뜻 |
+|---|---|---|
+| K-FFT G1 | A0 (`adaptive_v1`) | Full Fine-Tuning, 1세대 |
+| K-RF | R (`format_v1_8_R`) | Rationale-First 답 형식 |
+| K-PA@8 | v2.0 A_e8 (`v20_A`) | Paraphrase Augmentation, epoch 8 |
+| K-CFT@1 | v2.0 B_e1 (`v20_B`) | Continued Fine-Tuning, epoch 1 |
+| **K-TIDE Soup** | ABR | (K-PA@8 + K-CFT@1 + K-RF) / 3, 최종 제출 |
+| K-ETA | E | Error-Targeted Augmentation (오답 노트), 미채택 |
+| K-LoRA256 | L256 | LoRA r256, T4 호환 설정(15,000 MiB 제한) |
