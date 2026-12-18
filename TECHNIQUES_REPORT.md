@@ -289,7 +289,7 @@
 
 | 기법 | 판정 | 근거 |
 |---|---|---|
-| Full FT (vs LoRA) | **효과 있음** | diag v1, p=0.001 |
+| Full FT (vs LoRA) | **효과 있음** (906행, LoRA r16 조건) | diag v1, p=0.001. 23,473행, r256에서는 LoRA가 같은 데이터 Full FT보다 높았다(2026-12-19, `README.md`) |
 | 긴 학습 + 과제 지표 기반 선택 (vs loss 기반) | **효과 있음** | loss 최적 설정이 Judge로는 열세 |
 | 질문 표현 다양화 (paraphrase, inversion) | **효과 있음** | AUG_e6 vs F2. 단, 증강 설계를 Dev 실패에서 도출함 |
 | 개념×intent 커버리지 확대 (v1.4–v1.6) | **효과 있음** (묶음 효과) | A0 vs AUG_e6. 학습 방식 변경과 함께 바뀌어 기여를 분리할 수 없음 |
