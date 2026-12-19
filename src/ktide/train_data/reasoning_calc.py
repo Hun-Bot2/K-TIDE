@@ -142,10 +142,78 @@ GENERATORS = [c_f1, c_precision, c_recall, c_accuracy, c_softmax_temp, c_perplex
               c_bigram, c_cross_entropy, c_tfidf, c_cosine, c_sigmoid, c_scaled, c_lora, c_nb]
 
 
-def rows(per_gen: int = 12, seed: int = 17) -> list[tuple[str, str, str, str]]:
+def c_quant_memory(r):
+    n, name = r.choice([(1.5, "1.5B"), (7, "7B"), (0.5, "0.5B"), (3, "3B"), (1, "1B")])
+    (src, sb), (dst, db) = r.choice([(("FP32", 4), ("FP16", 2)), (("FP16", 2), ("INT8", 1)),
+                                     (("FP16", 2), ("INT4", 0.5)), (("FP32", 4), ("INT8", 1))])
+    a, b = n * sb, n * db
+    q = f"파라미터 {name}개 모델의 가중치를 {src}에서 {dst} 형식으로 양자화하면 가중치 메모리는 몇 GB 줄어드는가?(1B×1바이트=1GB)"
+    return "quantization", q, f"{src}는 {tidy(a)}GB({name}×{tidy(sb)}바이트), {dst}는 {tidy(b)}GB({name}×{tidy(db)}바이트)이다. 따라서 {tidy(a)}−{tidy(b)} = {tidy(a - b)}GB 줄어든다."
+
+
+def c_embed_params(r):
+    v, d = r.choice([30000, 32000, 50000, 151936, 8000]), r.choice([256, 512, 768, 1024, 1536])
+    q = f"어휘 크기 {v:,}, Embedding 차원 {d}인 Embedding 행렬의 파라미터 수는?"
+    return "embedding", q, f"Embedding 행렬은 어휘 크기×차원이므로 {v:,}×{d} = {da(f'{v * d:,}개')}."
+
+
+def c_bpe_merge(r):
+    syms = r.sample(["a", "b", "c", "d", "e"], 3)
+    pairs = [(syms[0], syms[1]), (syms[0], syms[2]), (syms[1], syms[2])]
+    counts = r.sample([2, 3, 4, 5, 6, 7, 8, 9], 3)
+    total = 2 * sum(counts)
+    i = counts.index(max(counts))
+    p = pairs[i]
+    desc = ", ".join(f"[{x},{y}]가 {c}회" for (x, y), c in zip(pairs, counts, strict=True))
+    q = f"BPE 학습 말뭉치에 두 기호짜리 단어 {desc} 등장한다. 첫 병합 쌍과 병합 후 전체 기호 수는?"
+    return "bpe", q, f"가장 빈번한 쌍은 ({p[0]},{p[1]}) {counts[i]}회이고, 병합 전 기호 수는 2×({'+'.join(map(str, counts))}) = {total}이다. 병합하면 쌍마다 기호가 1개 줄어 {total}−{counts[i]} = {da(f'{total - counts[i]}개')}."
+
+
+def c_softmax3(r):
+    a, b = r.sample([1, 2, 3, 4, 5, 6], 2)
+    q = f"세 logit이 ln {a}, ln {b}, 0일 때 첫 번째 토큰의 Softmax 확률은?"
+    s = a + b + 1
+    return "softmax", q, f"지수화하면 {a}, {b}, 1이고 합은 {s}이다. 따라서 확률은 {a}/{s}이므로 {res(a / s, 3)}"
+
+
+def c_gd_step(r):
+    th, g, lr = r.choice([1, 2, 3, 5, -1, 0.5]), r.choice([2, 4, -2, 0.5, 8, -4]), r.choice([0.1, 0.5, 0.25, 0.01])
+    new = th - lr * g
+    q = f"매개변수가 {th}, Gradient가 {g}, Learning Rate가 {lr}일 때 Gradient Descent 한 번 뒤의 매개변수는?"
+    pg = f"({g})" if g < 0 else str(g)
+    step = tidy(lr * g)
+    step = f"({step})" if lr * g < 0 else step
+    return "gradient_descent", q, f"θ ← θ − η·g = {th} − {lr}×{pg} = {th} − {step}이므로 {res(new, 3)}"
+
+
+def c_causal_mask(r):
+    n = r.choice([3, 5, 6, 8, 10, 12])
+    q = f"길이 {n}인 시퀀스에서 Causal Mask가 가리는 Attention 점수는 몇 개인가?"
+    return "causal_mask", q, f"위치 i는 뒤의 {n}−i개를 가리므로 {'+'.join(str(n - i) for i in range(1, n + 1))} = n(n−1)/2 = {da(f'{n * (n - 1) // 2}개')}."
+
+
+def c_kv_cache(r):
+    L, h, d = r.choice([12, 24, 28]), r.choice([2, 4, 8]), r.choice([64, 128])
+    t, by = r.choice([1024, 2048, 4096]), 2
+    total = 2 * L * h * d * t * by
+    q = f"레이어 {L}개, KV Head {h}개, Head 차원 {d}, 시퀀스 길이 {t}, FP16(2바이트)일 때 KV Cache는 몇 MiB인가?"
+    return "kv_cache", q, f"K와 V 2개 × {L} × {h} × {d} × {t} × 2바이트 = {total:,}바이트이다. 1MiB = 1,048,576바이트이므로 {da(tidy(total / 1048576, 2) + 'MiB')}."
+
+
+def c_ppl_from_ce(r):
+    k = r.choice([2, 4, 8, 10, 16, 20])
+    q = f"토큰당 평균 Cross-Entropy가 ln {k}일 때 Perplexity는?"
+    return "perplexity", q, f"Perplexity = exp(평균 Cross-Entropy) = exp(ln {k})이므로 {da(str(k))}."
+
+
+GENERATORS_V18 = GENERATORS + [c_quant_memory, c_embed_params, c_bpe_merge, c_softmax3, c_gd_step,
+                               c_causal_mask, c_kv_cache, c_ppl_from_ce]
+
+
+def rows(per_gen: int = 12, seed: int = 17, generators: list | None = None) -> list[tuple[str, str, str, str]]:
     """(generator, concept_id, question, answer), distinct questions per generator."""
     rng, out, seen = random.Random(seed), [], set()
-    for g in GENERATORS:
+    for g in generators or GENERATORS:
         made = tries = 0
         while made < per_gen and tries < 200:
             tries += 1
@@ -158,4 +226,4 @@ def rows(per_gen: int = 12, seed: int = 17) -> list[tuple[str, str, str, str]]:
     return out
 
 
-__all__ = ["GENERATORS", "rows", "ro"]
+__all__ = ["GENERATORS", "GENERATORS_V18", "rows", "ro"]

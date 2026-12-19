@@ -4,6 +4,37 @@
 명령은 위에서부터 순서대로 복사해 실행한다. 코드와 노트북은 GitHub에서 clone하고, 비공개 번들과 결과는
 Hugging Face dataset repo `HunBot/K-TIDE-Dataset`을 거친다.
 
+## v1.8 답 형식 실험 (arm F, R, K) — 2026-12-14
+
+노트북 `notebooks/2026-12-14/format_v1_8.ipynb` (HF `bundles/format_v1_8.ipynb`에도 같은 파일, 코드는 번들에서 실행되므로 clone 불필요).
+계산·판별 답을 "근거 → 따라서 결론" 순서로 바꾼 데이터. arm마다 Pod 하나(GPU 40GB 이상, Container Disk 100GB, Secrets `HF_TOKEN` 쓰기·`WANDB_API_KEY`).
+
+- `KTIDE_ARM=F`: 원본 Qwen에서, A0 데이터 변환 + 계산 419 + 공개 QA 49 (A0 레시피)
+- `KTIDE_ARM=R`: F + v1.7 사고 유형 변환 2,341 (A0 레시피)
+- `KTIDE_ARM=K`: A0에서 이어 학습, F 데이터, lr 1e-5, 최대 4 epoch
+
+각 Pod에서 tmux 안에 아래를 실행한다(`A=`만 바꿈). smoke가 성공해야 전체 실행이 시작된다.
+
+```bash
+A=F   # Pod마다 F / R / K
+(
+  set -eo pipefail
+  source /root/env.sh 2>/dev/null || true
+  cd /root
+  export KTIDE_ROOT=/root HF_HOME=/root/hf_cache HF_HUB_ENABLE_HF_TRANSFER=0 KTIDE_ARM=$A
+  pip install -q huggingface_hub==0.36.0 nbconvert ipykernel
+  python -c "from huggingface_hub import hf_hub_download as d; import shutil; shutil.copy(d('HunBot/K-TIDE-Dataset','bundles/format_v1_8.ipynb',repo_type='dataset'),'/root/format_v1_8.ipynb')"
+  KTIDE_SMOKE=1 jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+    --output format_smoke_$A --output-dir /root /root/format_v1_8.ipynb 2>&1 | tee /root/format_smoke_$A.log
+  tail -n 2 /root/ktide-format-smoke/run.log && rm -rf /root/ktide-format-smoke /root/ktide-adaptive-work
+  jupyter nbconvert --to notebook --execute --ExecutePreprocessor.timeout=-1 \
+    --output format_v1_8_${A}_executed --output-dir /root /root/format_v1_8.ipynb 2>&1 | tee /root/format_v1_8_$A.log
+)
+```
+
+진행 확인: `grep -hE "\[adaptive\]|uploaded|ALL DONE" /root/ktide-format_v1_8_*/run.log`. `ALL DONE`이 나오면 Pod를 종료해도 된다.
+결과: HF `results/format_v1_8_{F,R,K}/`. Mac에서 `ktide.train.select import ... --experiment fmt18{F,R,K}`.
+
 ## 사고 유형 보강 v1.7 실험 (arm B, C)
 
 노트북 `notebooks/2026-12-11/reason_v1_7.ipynb`. 학습 방법은 기존 최고 모델(A0 = adaptive_v1 `lr3e-5_cooldown_e6`)과 같다
