@@ -46,7 +46,7 @@ Aggregate numbers only. Questions, references and model answers stay private.
 Reading:
 
 - **What helped calculation:** reason-first answers plus the v1.7 reasoning rows (R). On Challenge, calculation went from 0 to 9 and comparison from 6 to 10.
-- **Format alone did less:** F gained +3 on Challenge.
+- **F did less:** F gained +3 on Challenge. F was not format-only: it also added calculation and public-question rows (see Arms), so the effect of the format alone was not isolated. (Correction note, 2026-12-19.)
 - **Continued training from A0 (K) was mixed.** It gained on hard types but lost on Basic.
 - **Rubric cost of verdict-last:** on a yes/no public question, the rubric judge took 1 relevance point because the verdict comes last.
 - **Cost on simple items:** Gold −5 and Dev −3 are within noise, but both point down.
