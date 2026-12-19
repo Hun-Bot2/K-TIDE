@@ -27,7 +27,7 @@
 - **효과가 없었거나 역효과였던 것**
   - LoRA로 학습 데이터를 암기시키기
   - 공개 ML/NLP 데이터셋으로 하는 1단계 지식 학습(효과가 오차 범위 안)
-  - **v1.7 사고 유형 보강 데이터(+2,525행).** 모든 평가셋에서 A0보다 낮았고, Gold는 −14였다.
+  - **v1.7 사고 유형 보강 데이터(+2,525행).** Dev·Gold·Basic에서 A0보다 낮았고(Gold −14), test_unseen은 B가 29 vs 28로 비슷했다. Challenge는 C가 A0와 같았다.
 
 ---
 
@@ -244,7 +244,7 @@
 | M1–M4, A1 | **LoRA** (PEFT) | r16, α32, all-linear, lr 1e-4, 약 108 step | 형식은 학습, 지식 정확도는 정체 (A1 Judge 정확성 약 2.5/5) |
 | A2 / A3 | **2단계 학습**: 1단계 공개 풀 20K → 2단계 과제 QA | A2: 1단계 Full FT lr 1e-5 3 epoch. A3: 1단계 LoRA r256/α512 | A1 대비 정확성 +0.19 / +0.15. **95% CI가 0을 포함.** 1단계 eval loss가 epoch 3에서 상승(overfitting). A3는 Constraints가 유의하게 하락 |
 | diag v1 | **Full FT vs LoRA**, 학습 길이 비교 (906행) | F2: Full FT lr 2e-5, 6 epoch (train NLL 0.01) | Dev 정답 F2 24 vs L1 6 (sign test p=0.001). LoRA 10 epoch(L4)는 9로 효과 없음. **validation loss/NLL이 최저인 설정이 Judge로는 최악** |
-| fullft v3 | Full FT + v1.3 augmentation | AUG_e6: 2e-5, 6 epoch | Dev 53 vs F2 24 (p<0.0001). compute-matched AUG_e2는 33 |
+| fullft v3 | Full FT + v1.3 augmentation | AUG_e6: 2e-5, 6 epoch | Dev 53 vs F2 24 (p<0.0001; 실험 당시 채점. §6.1의 56은 Claude Judge로 다시 채점한 값이라 다르다). compute-matched AUG_e2는 33 |
 | adaptive v1 → **A0** | **Adaptive full FT** (9,153행) | 아래 §5.3 | Dev 99, Gold 60, test_unseen 28 |
 | v1.7 B / C | A0와 같은 레시피 + 2,525행 | 같음 | A0보다 낮음 (§6) |
 
@@ -297,7 +297,7 @@
 | 2단계 학습 (공개 ML/NLP 데이터셋 → 과제 QA) | 판정 불가 | 차이가 CI 안 |
 | LoRA 암기 (10 epoch) | **효과 없음** | L4 vs L1 p=0.38 |
 | 교사 재작성 (A4/A5) | 미실행 | 데이터만 준비 |
-| v1.7 사고 유형 데이터 | **역효과** | 모든 셋에서 A0 이하. Gold −14 |
+| v1.7 사고 유형 데이터 | **역효과** | Dev·Gold·Basic에서 A0 이하(Gold −14). test_unseen·Challenge는 비슷 |
 
 ---
 
