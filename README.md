@@ -6,6 +6,8 @@ Korean Terminology-aware Instruction Tuning with Domain Enrichment.
 답변 조건은 한국어, **공백 기준 40어절 이하**, 최종 답만 출력하는 것이다. 전문 용어는 영어 원어(SFT, Embedding 등)로 쓴다.
 K-TIDE는 모델 구조가 아니라 데이터 구축과 Fine-tuning 방법론의 이름이다.
 
+English summary: [`README.en.md`](README.en.md)
+
 ## 최종 모델: K-TIDE Soup (2026-12-18)
 
 - **구성:** Full Fine-tuning 모델 세 개(K-RF, K-PA@8, K-CFT@1)의 가중치 균등 평균. 모델: [`HunBot/K-TIDE-Qwen2.5-1.5B`](https://huggingface.co/HunBot/K-TIDE-Qwen2.5-1.5B).
