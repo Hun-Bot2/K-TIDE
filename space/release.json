@@ -1,0 +1,37 @@
+{
+  "base": "Qwen/Qwen2.5-1.5B-Instruct",
+  "base_revision": "989aa7980e4cf806f80c7fef2b1adb7bc71aa306",
+  "repo": "HunBot/K-TIDE-Qwen2.5-1.5B",
+  "revision": "8f2bd94d3f78c7e497ff7b2786eeb0d6abfd87ca",
+  "archive": "qwen25_sft_model.zip",
+  "sha256": "cd85db4993382c8d6177eed353c9bd956ca6a004acd386f8c7f6f6c89b928b33",
+  "label": "ABR \u00b7 provisional",
+  "github": "https://github.com/Hun-Bot2/K-TIDE",
+  "grading": "Qwen and K-TIDE were graded separately using different methods. The author reviewed a random sample of model responses.",
+  "rows": [
+    [
+      "Gold QA",
+      120,
+      10,
+      84
+    ],
+    [
+      "Basic",
+      120,
+      18,
+      75
+    ],
+    [
+      "Challenge",
+      100,
+      2,
+      29
+    ]
+  ],
+  "descriptions": {
+    "Gold QA": "NLP concepts and comparisons. The author used a textbook and AI tools to manually check all 120 questions and reference answers for accuracy and natural Korean phrasing.",
+    "Basic": "Core definitions and mechanisms across 12 topics, plus calculations and applications.",
+    "Challenge": "In-depth comparisons, multi-concept reasoning, calculations and misconception checks."
+  },
+  "validation": "Claude Opus 5.5 and Codex agreed on 86.6% of 936 answers in a separate development-set check."
+}
