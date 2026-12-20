@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 247" width="900" height="247" font-family="Arial,Helvetica,sans-serif" role="img"><title>How many ways was each answer asked?</title><rect width="900" height="247" fill="white"/>
+<text x="24" y="33" font-size="22" fill="#182536" font-weight="700">How many ways was each answer asked?</text>
+<rect x="22" y="55" width="306" height="168" fill="#F3F5F8" rx="9"/>
+<text x="38" y="87" font-size="17" fill="#182536" font-weight="700">K-RF  /  Knowledge examples</text>
+<text x="38" y="130" font-size="34" fill="#182536" font-weight="700">62.3%</text>
+<text x="38" y="157" font-size="16" fill="#182536" font-weight="400">4,136 of 6,644 distinct answers</text>
+<text x="38" y="179" font-size="16" fill="#182536" font-weight="400">had just one question.</text>
+<rect x="38" y="194" width="270" height="12" fill="#D8DEE7" rx="9"/>
+<rect x="38" y="194" width="168.1" height="12" fill="#344357" rx="9"/>
+<text x="358" y="78" font-size="18" fill="#182536" font-weight="700">Same answers, new question wording</text>
+<rect x="358" y="95" width="257" height="36" fill="#344357" rx="9"/>
+<rect x="615" y="95" width="247" height="36" fill="#60738B" rx="9"/>
+<text x="379" y="119" font-size="17" fill="white" font-weight="700">11,958 original pairs</text>
+<text x="632" y="119" font-size="17" fill="white" font-weight="700">+11,515 paraphrases</text>
+<text x="358" y="163" font-size="19" fill="#182536" font-weight="700">23,473 in the pool   →   23,216 training pairs</text>
+<text x="358" y="192" font-size="16" fill="#48596D" font-weight="400">45 validation rows and 212 related rows excluded.</text>
+<text x="358" y="217" font-size="15" fill="#48596D" font-weight="400">11,515 passed screening. The optimal count is unknown.</text>
+</svg>

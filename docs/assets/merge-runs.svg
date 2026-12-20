@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 535" width="900" height="535" font-family="Arial,Helvetica,sans-serif" role="img"><title>Three checkpoints, one model</title><rect width="900" height="535" fill="white"/>
+<text x="24" y="33" font-size="22" fill="#182536" font-weight="700">Three checkpoints, one model</text>
+<text x="24" y="61" font-size="16" fill="#48596D" font-weight="400">Full tuning   /   Batch 8 × 4   /   Dev2 / 384 · blinded Claude grading</text>
+<rect x="20" y="82" width="276" height="156" fill="#F5F6F9" rx="9"/>
+<text x="36" y="110" font-size="20" fill="#182536" font-weight="700">K-RF</text>
+<text x="36" y="137" font-size="16" fill="#48596D" font-weight="400">Qwen → reasoning first</text>
+<text x="36" y="159" font-size="16" fill="#48596D" font-weight="400">11,958-row pool</text>
+<text x="36" y="181" font-size="16" fill="#48596D" font-weight="400">LR 3e-5 · epoch 5</text>
+<rect x="36" y="201" width="183" height="15" fill="#DEE3ED" rx="9"/>
+<rect x="36" y="201" width="75" height="15" fill="#8290A4" rx="9"/>
+<text x="234" y="215" font-size="17" fill="#182536" font-weight="700">158</text>
+<path d="M158 238 V263 H450 V282" stroke="#344357" stroke-width="2" fill="none"/>
+<text x="169" y="257" font-size="17" fill="#344357" font-weight="700">⅓</text>
+<rect x="312" y="82" width="276" height="156" fill="#F5F6F9" rx="9"/>
+<text x="328" y="110" font-size="20" fill="#182536" font-weight="700">K-PA@8</text>
+<text x="328" y="137" font-size="16" fill="#48596D" font-weight="400">Qwen → paraphrases</text>
+<text x="328" y="159" font-size="16" fill="#48596D" font-weight="400">23,216 training pairs</text>
+<text x="328" y="181" font-size="16" fill="#48596D" font-weight="400">LR 3e-5 · epoch 8</text>
+<rect x="328" y="201" width="183" height="15" fill="#DEE3ED" rx="9"/>
+<rect x="328" y="201" width="101" height="15" fill="#8290A4" rx="9"/>
+<text x="526" y="215" font-size="17" fill="#182536" font-weight="700">212</text>
+<path d="M450 238 V263 H450 V282" stroke="#344357" stroke-width="2" fill="none"/>
+<text x="461" y="257" font-size="17" fill="#344357" font-weight="700">⅓</text>
+<rect x="604" y="82" width="276" height="156" fill="#F5F6F9" rx="9"/>
+<text x="620" y="110" font-size="20" fill="#182536" font-weight="700">K-CFT@1</text>
+<text x="620" y="137" font-size="16" fill="#48596D" font-weight="400">K-RF → continued tuning</text>
+<text x="620" y="159" font-size="16" fill="#48596D" font-weight="400">23,216 training pairs</text>
+<text x="620" y="181" font-size="16" fill="#48596D" font-weight="400">LR 1e-5 · epoch 1 of 3</text>
+<rect x="620" y="201" width="183" height="15" fill="#DEE3ED" rx="9"/>
+<rect x="620" y="201" width="91" height="15" fill="#8290A4" rx="9"/>
+<text x="818" y="215" font-size="17" fill="#182536" font-weight="700">191</text>
+<path d="M742 238 V263 H450 V282" stroke="#344357" stroke-width="2" fill="none"/>
+<text x="753" y="257" font-size="17" fill="#344357" font-weight="700">⅓</text>
+<rect x="20" y="282" width="860" height="79" fill="#EDF1F6" rx="9"/>
+<text x="40" y="314" font-size="22" fill="#344357" font-weight="700">K-TIDE Soup</text>
+<text x="40" y="342" font-size="16" fill="#48596D" font-weight="400">Equal weights · no additional training</text>
+<text x="510" y="314" font-size="22" fill="#A53F0D" font-weight="700">411 / 1,330</text>
+<text x="510" y="342" font-size="16" fill="#48596D" font-weight="400">Dev3 dev · Claude</text>
+<text x="710" y="314" font-size="22" fill="#A53F0D" font-weight="700">480 / 1,334</text>
+<text x="710" y="342" font-size="16" fill="#48596D" font-weight="400">Sealed · Claude</text>
+<text x="24" y="393" font-size="18" fill="#182536" font-weight="700">Why include K-RF?   /   Blinded comparison · full-credit answers</text>
+<text x="24" y="452" font-size="16" fill="#182536" font-weight="700">K-PA + K-CFT</text>
+<rect x="197" y="437" width="218" height="17" fill="#F4F6F9" rx="9"/>
+<rect x="197" y="437" width="131.4" height="17" fill="#8290A4" rx="9"/>
+<text x="428" y="452" font-size="16" fill="#182536" font-weight="700">299 / 496</text>
+<rect x="558" y="437" width="218" height="17" fill="#F4F6F9" rx="9"/>
+<rect x="558" y="437" width="126.0" height="17" fill="#8290A4" rx="9"/>
+<text x="789" y="452" font-size="16" fill="#182536" font-weight="700">222 / 384</text>
+<text x="24" y="486" font-size="16" fill="#182536" font-weight="700">All three</text>
+<rect x="197" y="471" width="218" height="17" fill="#F4F6F9" rx="9"/>
+<rect x="197" y="471" width="136.2" height="17" fill="#344357" rx="9"/>
+<text x="428" y="486" font-size="16" fill="#182536" font-weight="700">310 / 496</text>
+<rect x="558" y="471" width="218" height="17" fill="#F4F6F9" rx="9"/>
+<rect x="558" y="471" width="125.5" height="17" fill="#344357" rx="9"/>
+<text x="789" y="486" font-size="16" fill="#182536" font-weight="700">221 / 384</text>
+<text x="197" y="422" font-size="15" fill="#48596D" font-weight="400">Basic + Challenge + Gold QA + Dev</text>
+<text x="558" y="422" font-size="15" fill="#48596D" font-weight="400">Dev2</text>
+<text x="24" y="519" font-size="16" fill="#48596D" font-weight="400">Adding K-RF yielded 11 more full-credit answers across four sets and one fewer on Dev2.</text>
+</svg>

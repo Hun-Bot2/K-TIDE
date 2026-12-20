@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 364" width="940" height="364" font-family="Arial,Helvetica,sans-serif" role="img" aria-labelledby="title desc">
+<title id="title">K-TIDE checkpoints and evaluation sets</title>
+<desc id="desc">Two independent glossaries. The left panel defines the models and the right panel describes each evaluation set.</desc>
+<g transform="translate(0 2)">
+<rect width="462" height="360" rx="14" fill="#F2F5F8"/>
+<path d="M0 6 12 0 24 6 12 12Z M0 12 12 18 24 12 M0 18 12 24 24 18" transform="translate(18 16)" stroke="#293D50" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="54" y="36" fill="#293D50" font-size="21" font-weight="700">Model checkpoints</text>
+<path d="M18 55H444" stroke="#D7DFE6"/>
+<text x="18" y="79" fill="#293D50" font-weight="700" font-size="15">Qwen</text>
+<text x="155" y="79" fill="#394553" font-size="14.5">Base model for fine-tuning</text>
+<path d="M18 92H444" stroke="#D7DFE6"/>
+<text x="18" y="116" fill="#293D50" font-weight="700" font-size="15">K-RF</text>
+<text x="155" y="116" fill="#394553" font-size="14.5">Reasoning before the answer</text>
+<path d="M18 129H444" stroke="#D7DFE6"/>
+<text x="18" y="153" fill="#293D50" font-weight="700" font-size="15">K-PA</text>
+<text x="155" y="153" fill="#394553" font-size="14.5">Paraphrase augmentation</text>
+<path d="M18 166H444" stroke="#D7DFE6"/>
+<text x="18" y="190" fill="#293D50" font-weight="700" font-size="15">K-CFT</text>
+<text x="155" y="190" fill="#394553" font-size="14.5">Continued tuning from K-RF</text>
+<path d="M18 203H444" stroke="#D7DFE6"/>
+<text x="18" y="227" fill="#293D50" font-weight="700" font-size="15">K-ETA</text>
+<text x="155" y="227" fill="#394553" font-size="14.5">Targeted practice on Soup’s weak concepts</text>
+<path d="M18 240H444" stroke="#D7DFE6"/>
+<text x="18" y="264" fill="#293D50" font-weight="700" font-size="15">K-LoRA256</text>
+<text x="155" y="264" fill="#394553" font-size="14.5">Single LoRA adapter on all linear layers</text>
+<path d="M18 277H444" stroke="#D7DFE6"/>
+<text x="18" y="301" fill="#293D50" font-weight="700" font-size="13">Two-model average</text>
+<text x="155" y="301" fill="#394553" font-size="14.5">Equal weights for K-PA and K-CFT</text>
+<path d="M18 314H444" stroke="#D7DFE6"/>
+<text x="18" y="338" fill="#293D50" font-weight="700" font-size="15">K-TIDE Soup</text>
+<text x="155" y="338" fill="#394553" font-size="14.5">Equal weights for K-RF, K-PA and K-CFT</text>
+</g>
+<g transform="translate(478 2)">
+<rect width="462" height="360" rx="14" fill="#FAF7F1"/>
+<path d="M1 4 4 7 9 1 M14 4H24 M1 13 4 16 9 10 M14 13H24 M1 22 4 25 9 19 M14 22H24" transform="translate(18 16)" stroke="#594B36" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+<text x="54" y="36" fill="#594B36" font-size="21" font-weight="700">Evaluation sets</text>
+<path d="M18 55H444" stroke="#E6DFD3"/>
+<text x="18" y="79" fill="#594B36" font-weight="700" font-size="15">Dev</text>
+<text x="128" y="79" fill="#394553" font-size="14.5">Repeated checkpoint selection</text>
+<path d="M18 92H444" stroke="#E6DFD3"/>
+<text x="18" y="116" fill="#594B36" font-weight="700" font-size="15">Dev2</text>
+<text x="128" y="116" fill="#394553" font-size="14.5">Checkpoint selection and blinded comparison</text>
+<path d="M18 129H444" stroke="#E6DFD3"/>
+<text x="18" y="153" fill="#594B36" font-weight="700" font-size="15">Dev3 dev</text>
+<text x="128" y="153" fill="#394553" font-size="14.5">Find weaknesses on familiar concepts</text>
+<path d="M18 166H444" stroke="#E6DFD3"/>
+<text x="18" y="190" fill="#594B36" font-weight="700" font-size="15">Dev3 sealed</text>
+<text x="128" y="190" fill="#394553" font-size="14.5">Final checks on the same concepts</text>
+<path d="M18 203H444" stroke="#E6DFD3"/>
+<text x="18" y="227" fill="#594B36" font-weight="700" font-size="15">Basic</text>
+<text x="128" y="227" fill="#394553" font-size="14.5">Direct checks of core concepts</text>
+<path d="M18 240H444" stroke="#E6DFD3"/>
+<text x="18" y="264" fill="#594B36" font-weight="700" font-size="15">Challenge</text>
+<text x="128" y="264" fill="#394553" font-size="14.5">Multi-step reasoning and comparisons</text>
+<path d="M18 277H444" stroke="#E6DFD3"/>
+<text x="18" y="301" fill="#594B36" font-weight="700" font-size="15">Gold QA</text>
+<text x="128" y="301" fill="#394553" font-size="14.5">Manually checked reference answers</text>
+<path d="M18 314H444" stroke="#E6DFD3"/>
+<text x="18" y="338" fill="#594B36" font-weight="700" font-size="15">test_unseen</text>
+<text x="128" y="338" fill="#394553" font-size="14.5">Held-out concepts in the research split only</text>
+</g>
+</svg>

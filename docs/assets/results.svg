@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 440" width="900" height="440" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="Fully correct answers on Dev3 dev: K-RF 285, K-PA@8 354, K-CFT@1 322, K-TIDE Soup 411, K-LoRA256 391">
+<style>
+.fade{opacity:0;animation:fade .5s ease-out forwards}
+.gx{transform-box:fill-box;transform-origin:left center;transform:scaleX(0);animation:gx .8s cubic-bezier(.2,.7,.2,1) forwards}
+.gy{transform-box:fill-box;transform-origin:center bottom;transform:scaleY(0);animation:gy .8s cubic-bezier(.2,.7,.2,1) forwards}
+.draw{stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 2.6s ease-in-out forwards}
+@keyframes fade{to{opacity:1}}@keyframes gx{to{transform:scaleX(1)}}@keyframes gy{to{transform:scaleY(1)}}@keyframes draw{to{stroke-dashoffset:0}}
+@media (prefers-reduced-motion: reduce){.fade,.gx,.gy,.draw{animation:none;opacity:1;transform:none;stroke-dashoffset:0}}
+</style>
+<rect width="900" height="440" fill="#ffffff"/>
+<text x="40" y="40" font-size="20" font-weight="700" fill="#151515" text-anchor="start">Averaging three full-FT models beat each of them</text>
+<text x="40" y="64" font-size="14" font-weight="400" fill="#5a5a5a" text-anchor="start">Dev3 dev, 1,330 new questions · fully correct answers (Claude grader)</text>
+<line x1="70" y1="276.7" x2="860" y2="276.7" stroke="#e6e6e6"/>
+<text x="62" y="280.6666666666667" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="end">100</text>
+<line x1="70" y1="223.3" x2="860" y2="223.3" stroke="#e6e6e6"/>
+<text x="62" y="227.33333333333331" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="end">200</text>
+<line x1="70" y1="170.0" x2="860" y2="170.0" stroke="#e6e6e6"/>
+<text x="62" y="174.0" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="end">300</text>
+<line x1="70" y1="116.7" x2="860" y2="116.7" stroke="#e6e6e6"/>
+<text x="62" y="120.66666666666666" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="end">400</text>
+<line x1="70" y1="330" x2="860" y2="330" stroke="#8c8c8c" stroke-width="1.5"/>
+<line x1="635" y1="90" x2="635" y2="378" stroke="#9a9a9a" stroke-dasharray="4 4"/>
+<path d="M87.0,330 V182.0 Q87.0,178.0 91.0,178.0 H169.0 Q173.0,178.0 173.0,182.0 V330 Z" fill="#EAA578" class="gy" style="animation-delay:0.20s"/>
+<text x="130" y="168.0" font-size="17" font-weight="700" fill="#151515" text-anchor="middle" class="fade" style="animation-delay:0.80s">285</text>
+<text x="130" y="352" font-size="14" font-weight="700" fill="#151515" text-anchor="middle">K-RF</text>
+<text x="130" y="370" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="middle">ingredient</text>
+<path d="M222.0,330 V145.2 Q222.0,141.2 226.0,141.2 H304.0 Q308.0,141.2 308.0,145.2 V330 Z" fill="#A53F0D" class="gy" style="animation-delay:0.45s"/>
+<text x="265" y="131.2" font-size="17" font-weight="700" fill="#151515" text-anchor="middle" class="fade" style="animation-delay:1.05s">354</text>
+<text x="265" y="352" font-size="14" font-weight="700" fill="#151515" text-anchor="middle">K-PA@8</text>
+<text x="265" y="370" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="middle">ingredient</text>
+<path d="M357.0,330 V162.26666666666668 Q357.0,158.26666666666668 361.0,158.26666666666668 H439.0 Q443.0,158.26666666666668 443.0,162.26666666666668 V330 Z" fill="#EAA578" class="gy" style="animation-delay:0.70s"/>
+<text x="400" y="148.26666666666668" font-size="17" font-weight="700" fill="#151515" text-anchor="middle" class="fade" style="animation-delay:1.30s">322</text>
+<text x="400" y="352" font-size="14" font-weight="700" fill="#151515" text-anchor="middle">K-CFT@1</text>
+<text x="400" y="370" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="middle">ingredient</text>
+<path d="M492.0,330 V114.80000000000001 Q492.0,110.80000000000001 496.0,110.80000000000001 H574.0 Q578.0,110.80000000000001 578.0,114.80000000000001 V330 Z" fill="#EAA578" class="gy" style="animation-delay:0.95s"/>
+<text x="535" y="100.80000000000001" font-size="17" font-weight="700" fill="#151515" text-anchor="middle" class="fade" style="animation-delay:1.55s">411</text>
+<text x="535" y="352" font-size="14" font-weight="700" fill="#151515" text-anchor="middle">K-TIDE Soup</text>
+<text x="535" y="370" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="middle">final, submitted</text>
+<path d="M692.0,330 V125.46666666666667 Q692.0,121.46666666666667 696.0,121.46666666666667 H774.0 Q778.0,121.46666666666667 778.0,125.46666666666667 V330 Z" fill="#EAA578" class="gy" style="animation-delay:1.20s"/>
+<text x="735" y="111.46666666666667" font-size="17" font-weight="700" fill="#151515" text-anchor="middle" class="fade" style="animation-delay:1.80s">391</text>
+<text x="735" y="352" font-size="14" font-weight="700" fill="#151515" text-anchor="middle">K-LoRA256</text>
+<text x="735" y="370" font-size="12" font-weight="400" fill="#5a5a5a" text-anchor="middle">after submission</text>
+<text x="40" y="402" font-size="13" font-weight="400" fill="#1854A6" text-anchor="start" class="fade" style="animation-delay:1.80s">Second grader (Codex): Soup 380 vs. K-PA@8 354, p = 0.13 — same direction, weaker evidence.</text>
+<text x="40" y="422" font-size="13" font-weight="400" fill="#151515" text-anchor="start" class="fade" style="animation-delay:2.00s">Held-out sealed half: Soup 480 of 1,334 (36.0%). K-LoRA256 vs. Soup: p = 0.25, not shown different.</text>
+</svg>

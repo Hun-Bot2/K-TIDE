@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 239" width="900" height="239" font-family="Arial,Helvetica,sans-serif" role="img"><title>Why keep Soup after targeted training?</title><rect width="900" height="239" fill="white"/>
+<text x="24" y="33" font-size="22" fill="#182536" font-weight="700">Why keep Soup after targeted training?</text>
+<text x="24" y="61" font-size="16" fill="#48596D" font-weight="400">Claude   /   Full-credit answers   /   K-ETA added practice on weaknesses found in Dev3 dev.</text>
+<text x="24" y="96" font-size="17" fill="#182536" font-weight="700">Dev3 dev    /    1,330 questions</text>
+<text x="24" y="128" font-size="16" fill="#182536" font-weight="700">Soup</text>
+<rect x="100" y="112" width="242" height="19" fill="#F3F5F8" rx="9"/>
+<rect x="100" y="112" width="74.78" height="19" fill="#EAA578" rx="9"/>
+<text x="354" y="128" font-size="17" fill="#A53F0D" font-weight="700">411</text>
+<text x="24" y="160" font-size="16" fill="#182536" font-weight="700">K-ETA</text>
+<rect x="100" y="144" width="242" height="19" fill="#F3F5F8" rx="9"/>
+<rect x="100" y="144" width="87.52" height="19" fill="#CE551C" rx="9"/>
+<text x="354" y="160" font-size="17" fill="#A53F0D" font-weight="700">481</text>
+<text x="24" y="198" font-size="17" fill="#A53F0D" font-weight="700">+70 on the development set</text>
+<text x="462" y="96" font-size="17" fill="#182536" font-weight="700">Dev3 sealed    /    1,334 questions</text>
+<text x="462" y="128" font-size="16" fill="#182536" font-weight="700">Soup</text>
+<rect x="538" y="112" width="242" height="19" fill="#F3F5F8" rx="9"/>
+<rect x="538" y="112" width="87.08" height="19" fill="#EAA578" rx="9"/>
+<text x="792" y="128" font-size="17" fill="#A53F0D" font-weight="700">480</text>
+<text x="462" y="160" font-size="16" fill="#182536" font-weight="700">K-ETA</text>
+<rect x="538" y="144" width="242" height="19" fill="#F3F5F8" rx="9"/>
+<rect x="538" y="144" width="89.25" height="19" fill="#CE551C" rx="9"/>
+<text x="792" y="160" font-size="17" fill="#A53F0D" font-weight="700">492</text>
+<text x="462" y="198" font-size="17" fill="#A53F0D" font-weight="700">+12 on sealed  ·  p = 0.54</text>
+<text x="24" y="228" font-size="16" fill="#48596D" font-weight="400">The sealed comparison missed the preset threshold of p &lt; 0.05 in a paired sign test.</text>
+</svg>

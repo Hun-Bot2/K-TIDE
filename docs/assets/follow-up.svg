@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 274" width="900" height="274" font-family="Arial,Helvetica,sans-serif" role="img"><title>Follow-up experiments</title><rect width="900" height="274" fill="white"/>
+<text x="24" y="33" font-size="22" fill="#182536" font-weight="700">Follow-up experiments</text>
+<text x="773" y="32" font-size="16" fill="#344357" font-weight="700">DEC 2026</text>
+<rect x="18" y="53" width="426" height="185" fill="#F5F6F9" rx="9"/>
+<text x="32" y="79" font-size="17" fill="#182536" font-weight="700">Dec 18   /   Target weak concepts</text>
+<text x="32" y="109" font-size="16" fill="#182536" font-weight="700">Soup</text>
+<rect x="110" y="96" width="112" height="14" fill="#E2E6ED" rx="9"/>
+<rect x="110" y="96" width="107.52" height="14" fill="#CE551C" rx="9"/>
+<text x="232" y="109" font-size="16" fill="#A53F0D" font-weight="700">480</text>
+<text x="268" y="109" font-size="15" fill="#48596D" font-weight="400">Original</text>
+<text x="32" y="138" font-size="16" fill="#182536" font-weight="700">K-ETA</text>
+<rect x="110" y="125" width="112" height="14" fill="#E2E6ED" rx="9"/>
+<rect x="110" y="125" width="110.21" height="14" fill="#EAA578" rx="9"/>
+<text x="232" y="138" font-size="16" fill="#182536" font-weight="700">492</text>
+<text x="268" y="138" font-size="15" fill="#48596D" font-weight="400">1e-5 · E1 of 2</text>
+<text x="32" y="226" font-size="14" fill="#48596D" font-weight="400">Dev3 sealed · Claude   /   Paired sign test p = 0.54</text>
+<text x="32" y="181" font-size="16" fill="#48596D" font-weight="400">Soup + 1,418 pairs × 2 · full tuning</text>
+<rect x="456" y="53" width="426" height="185" fill="#F5F6F9" rx="9"/>
+<text x="470" y="79" font-size="17" fill="#182536" font-weight="700">Dec 19   /   Fit within 15,000 MiB</text>
+<text x="470" y="109" font-size="16" fill="#182536" font-weight="700">Soup</text>
+<rect x="548" y="96" width="112" height="14" fill="#E2E6ED" rx="9"/>
+<rect x="548" y="96" width="92.06" height="14" fill="#CE551C" rx="9"/>
+<text x="670" y="109" font-size="16" fill="#A53F0D" font-weight="700">411</text>
+<text x="706" y="109" font-size="15" fill="#48596D" font-weight="400">3 full runs</text>
+<text x="470" y="138" font-size="16" fill="#182536" font-weight="700">LoRA</text>
+<rect x="548" y="125" width="112" height="14" fill="#E2E6ED" rx="9"/>
+<rect x="548" y="125" width="87.58" height="14" fill="#EAA578" rx="9"/>
+<text x="670" y="138" font-size="16" fill="#182536" font-weight="700">391</text>
+<text x="706" y="138" font-size="15" fill="#48596D" font-weight="400">1e-4 · E8</text>
+<text x="470" y="226" font-size="14" fill="#48596D" font-weight="400">Dev3 dev · Claude   /   Paired sign test p = 0.25</text>
+<text x="470" y="181" font-size="16" fill="#48596D" font-weight="400">23,473 pairs · rank 256 · α 512 · cosine LR</text>
+<text x="24" y="261" font-size="15" fill="#48596D" font-weight="400">Batch 8 × 4 · Neither comparison established a clear improvement over Soup.</text>
+</svg>

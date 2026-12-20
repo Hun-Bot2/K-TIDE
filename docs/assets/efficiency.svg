@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 353" width="900" height="353" font-family="Arial,Helvetica,sans-serif" role="img"><title>One adapter vs. three full fine-tunes</title><rect width="900" height="353" fill="white"/>
+<text x="24" y="33" font-size="22" fill="#182536" font-weight="700">One adapter vs. three full fine-tunes</text>
+<text x="24" y="62" font-size="17" fill="#182536" font-weight="400">K-LoRA256   /   Frozen Qwen backbone + trainable low-rank updates to all linear layers</text>
+<text x="24" y="88" font-size="16" fill="#48596D" font-weight="400">23,473-row pool   ·   Rank 256   ·   α 512   ·   FP16   ·   LR 1e-4   ·   Batch 8 × 4   ·   8 epochs</text>
+<text x="172" y="131" font-size="17" fill="#182536" font-weight="700">A40 time  /  0–6 hours</text>
+<text x="480" y="131" font-size="17" fill="#A53F0D" font-weight="700">Claude  /  Dev3 dev full-credit rate</text>
+<text x="24" y="170" font-size="18" fill="#182536" font-weight="700">K-TIDE Soup</text>
+<rect x="172" y="150" width="200" height="24" fill="#F4F6F9" rx="9"/>
+<rect x="172" y="150" width="180" height="24" fill="#344357" rx="9"/>
+<text x="385" y="169" font-size="17" fill="#182536" font-weight="700">5.4 h</text>
+<rect x="480" y="150" width="200" height="24" fill="#F4F6F9" rx="9"/>
+<rect x="480" y="150" width="61.8" height="24" fill="#CE551C" rx="9"/>
+<text x="694" y="169" font-size="17" fill="#A53F0D" font-weight="700">30.9%   (411 / 1,330)</text>
+<text x="24" y="216" font-size="18" fill="#182536" font-weight="700">K-LoRA256</text>
+<rect x="172" y="196" width="200" height="24" fill="#F4F6F9" rx="9"/>
+<rect x="172" y="196" width="87" height="24" fill="#344357" rx="9"/>
+<text x="385" y="215" font-size="17" fill="#182536" font-weight="700">2.6 h</text>
+<rect x="480" y="196" width="200" height="24" fill="#F4F6F9" rx="9"/>
+<rect x="480" y="196" width="58.8" height="24" fill="#CE551C" rx="9"/>
+<text x="694" y="215" font-size="17" fill="#A53F0D" font-weight="700">29.4%   (391 / 1,330)</text>
+<rect x="20" y="240" width="860" height="43" fill="#FFF1E8" rx="9"/>
+<text x="34" y="267" font-size="17" fill="#A53F0D" font-weight="700">Soup +1.5 percentage points   ·   Paired sign test p = 0.249   ·   Equivalence was not tested.</text>
+<text x="24" y="311" font-size="16" fill="#48596D" font-weight="400">Soup time includes in-training evaluation. Precision and learning-rate schedules also differed.</text>
+<text x="24" y="336" font-size="16" fill="#48596D" font-weight="400">K-LoRA256 peak memory: 10,706 MiB. No Codex or sealed scores were available for this run.</text>
+</svg>

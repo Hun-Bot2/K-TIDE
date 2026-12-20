@@ -6,8 +6,8 @@ K-TIDE 저장소에서 무엇이 어디에 있는지 정리한 지도다. 공개
 
 | 문서 | 내용 |
 |---|---|
-| [`../README.en.md`](../README.en.md) | 영어 요약 (해외 채용용) |
-| [`../README.md`](../README.md) | 최종 모델 K-TIDE Soup 결과, 초기 모델 A0 vs Base, Full FT vs K-LoRA256, 추론 시점 실험 |
+| [`../README.md`](../README.md) | 질문 다양화, Soup 선택 근거, K-LoRA256 비교, 한국어 QA 예시 |
+| [평가 기록](progress/portfolio_review_2026-12-20.md) | 실험 근거 재검증, 채용 관점 평가와 후속 실험 설계 |
 | [`../TECHNIQUES_REPORT.md`](../TECHNIQUES_REPORT.md) | 평가 체계, 데이터 구축, 학습 방법, 기법별 판정 전체 |
 | [`progress/v2_0_final.md`](progress/v2_0_final.md) | v1.8 → v2.0 → 최종 모델: 모델 계보, 학습 시간, Dev3, 오답 노트 E |
 | [`../AGENTS.md`](../AGENTS.md) | 작업 규칙(비공개 경계, 연구 무결성, 결과 표기 규칙), 현재 단계 |

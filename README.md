@@ -1,198 +1,53 @@
 # K-TIDE
 
-Korean Terminology-aware Instruction Tuning with Domain Enrichment.
+[Model](https://huggingface.co/HunBot/K-TIDE-Qwen2.5-1.5B) · [Run records](https://huggingface.co/datasets/HunBot/K-TIDE-Dataset)
 
-`Qwen/Qwen2.5-1.5B-Instruct`를 SFT로 Fine-tuning하여 강의 범위의 한국어 NLP/ML 질문에 답하는 모델을 만든다.
-답변 조건은 한국어, **공백 기준 40어절 이하**, 최종 답만 출력하는 것이다. 전문 용어는 영어 원어(SFT, Embedding 등)로 쓴다.
-K-TIDE는 모델 구조가 아니라 데이터 구축과 Fine-tuning 방법론의 이름이다.
+**K-TIDE Soup scored 36.0%** on Dev3 sealed (480/1,334 fully correct, Claude). It combines three Qwen2.5-1.5B-Instruct checkpoints for Korean NLP/ML answers of **40어절 이하**.
 
-English summary: [`README.en.md`](README.en.md)
+![Guide to K-TIDE model checkpoints and evaluation sets](docs/assets/glossary.svg)
 
-## 최종 모델: K-TIDE Soup (2026-12-18)
+## Did averaging beat the strongest individual checkpoint?
 
-- **구성:** Full Fine-tuning 모델 세 개(K-RF, K-PA@8, K-CFT@1)의 가중치 균등 평균. 모델: [`HunBot/K-TIDE-Qwen2.5-1.5B`](https://huggingface.co/HunBot/K-TIDE-Qwen2.5-1.5B).
-- **Dev3 sealed(1,334문항, Claude 자동 채점):** 완전정답 480 (36.0%). 원본 모델은 Dev3에서 평가하지 않아 같은 기준의 비교가 없다.
-- **재료 모델 대비 (Dev3 dev 1,330문항):**
+On Dev3 dev, both graders ranked Soup above K-PA. Claude counted **57 more correct answers**, Codex **26 more**. Only Claude’s difference reached statistical significance.
 
-| 채점기 | Soup | K-PA@8 | 승/패 | 부호검정 p |
-|---|---:|---:|---:|---:|
-| Claude | 411 | 354 | 166/109 | 0.0007 |
-| Codex | 380 | 354 | 147/121 | 0.13 |
+![Soup vs K-PA@8 on Dev3 dev. Claude scored 411 vs 354, p = 0.0007. Codex scored 380 vs 354, p = 0.13. Soup scored 480 of 1,334 on sealed.](docs/assets/judges.svg)
 
-  두 채점기 모두 Soup이 앞섰지만, 근거의 강도는 채점기에 따라 다르다.
-- **채택하지 않은 후보:** 오답 노트 K-ETA는 sealed 492 vs 480(p = 0.54)으로 미리 정한 기준(p < 0.05)에 못 미쳤고, 참 진술 판별 문항에서 완전정답이 69 → 46으로 떨어졌다. Dev3 dev에서 ABR+A_e5 가중치 평균은 438이었지만 sealed로 확인하지 않았다.
-- **채점기 보정(Dev2 수동 채점 1,065건):** Claude 채점기는 0/1/2점 일치 82.7%, 완전정답 여부 일치 88.9%이고 수동보다 엄격하다.
-- 상세: [`docs/progress/v2_0_final.md`](docs/progress/v2_0_final.md).
+Dev3 dev and sealed ask different questions about the same 249 concepts. The sealed score measures how well Soup handles new questions on familiar topics.
 
-아래 Base vs A0 비교는 2026-12-12 시점의 초기 모델 기록이다.
+## Would more question phrasings help?
 
-## Base Model vs 초기 모델 A0 (2026-12-12)
+K-RF missed questions about facts already in its training data. Since **62.3% of distinct answers** had only one question, I varied the wording while keeping the answers fixed.
 
-- **Base:** `Qwen/Qwen2.5-1.5B-Instruct`, revision `989aa79`, 수정 없음.
-- **A0:** adaptive_v1 `lr3e-5_cooldown_e6`.
-  - 학습: 과제 QA 9,153행, Full Fine-tuning, lr 3e-5, task-metric early stopping, 1 epoch LR cooldown.
-  - 원본 Tokenizer와 Chat Template, 원본 `generation_config.json`(byte-copy)을 유지한다.
-- **추론:** 두 모델 모두 평가 노트북의 `load_model`·`answer_questions`를 그대로 실행한다. greedy, `max_new_tokens=128`.
+![Before augmentation, 62.3% of distinct knowledge answers had one question. Adding 11,515 paraphrases gave a pool of 23,473 pairs and 23,216 training rows.](docs/assets/question-coverage.svg)
 
-### 정답 수 (Claude Opus 5.5 reference judge, correct / partial / incorrect)
+K-PA beat K-RF on Dev3 dev by **5.2 percentage points under Claude** and **6.2 under Codex**, but lost six correct answers each on Basic and Challenge. That trade-off made K-RF worth keeping as a [merge candidate](docs/experiment-notes.md#dec-18--k-tide-soup--weight-average).
 
-| 평가셋 | n | Base | A0 | 차이 (95% CI) |
-|---|---:|---:|---:|---:|
-| Dev | 156 | 4 (2.6%) | **99 (63.5%)** | +95 (83–107) |
-| Gold QA | 120 | 10 (8.3%) | **60 (50.0%)** | +50 (39–62) |
-| test_unseen | 50 | 2 (4.0%) | **28 (56.0%)** | +26 (19–33) |
-| Basic (진단용) | 120 | 18 (15.0%) | **58 (48.3%)** | +40 (27–52) |
-| Challenge (진단용) | 100 | 2 (2.0%) | **15 (15.0%)** | +13 (6–21) |
+## Why combine three checkpoints?
 
-partial을 0.5점으로 친 점수(0–1)는 다음과 같다.
+**K-PA and K-CFT solved different questions.** Of the Dev2 questions only one of them solved, K-PA solved 67 and K-CFT solved 46. I averaged their weights to test whether one model could retain both strengths.
 
-| 평가셋 | Base | A0 |
-|---|---:|---:|
-| Dev | 0.18 | **0.75** |
-| Gold QA | 0.25 | **0.66** |
-| test_unseen | 0.21 | **0.69** |
-| Basic | 0.33 | **0.59** |
-| Challenge | 0.15 | **0.34** |
+**K-RF was stronger on calculations.** Across Basic, Challenge, Gold QA and Dev, it solved 17 of 42, compared with 13 for K-PA and 16 for K-CFT. Adding K-RF to the average raised the calculation score from **17 to 20**.
 
-- 차이의 95% CI는 같은 문항끼리 짝지은 paired bootstrap(10,000회)으로 구했다. 다섯 평가셋 모두 P(A0 > Base) ≥ 0.999이다.
-- 모든 평가셋은 학습 데이터와 분리되어 있다. 문자 3-gram Dice와 Embedding cosine으로 근접 중복을 걸렀다.
-- **Dev는 checkpoint 선택에 반복 사용했으므로 A0에 유리하게 편향되어 있다.** A0 시점에는 Gold QA와 test_unseen을 선택에 쓰지 않았다. 그 뒤 v1.8–v2.0의 채택 결정에는 Gold도 썼으므로, 이후 모델의 Gold 점수는 독립 평가가 아니다.
-- Basic과 Challenge는 진단 전용이며 학습에 쓰지 않는다. Challenge는 비교, 다개념 종합, 계산, 오개념 판별 같은 사고형 문항이다.
+![Three full fine-tunes and their equal-weight merge. Adding K-RF to the two-model average raised the combined score from 299 to 310 of 496 and reduced Dev2 from 222 to 221 of 384.](docs/assets/merge-runs.svg)
 
-### 평가 노트북의 rubric 채점 (Accuracy, Relevance, Constraints, 각 1–5점)
+I chose the three-model average for its **11 extra correct answers across four sets** at a cost of one answer on Dev2, which also guided checkpoint selection.
 
-참조 답 없이 평가 노트북의 Judge Prompt로 Claude가 1회 채점했다.
+## Why keep Soup after training on its mistakes?
 
-| 질문 묶음 | n | Base 평균 | A0 평균 | Base 만점 문항 | A0 만점 문항 |
-|---|---:|---:|---:|---:|---:|
-| 공개 질문 A | 10 | 2.93 | **4.57** | 0 | **6** |
-| 공개 질문 B | 11 | 3.45 | **4.64** | 1 | **9** |
+K-ETA targeted weaknesses identified on Dev3 dev. I required a significant gain on separate questions before replacing Soup. The gain shrank from **70 to 12** on sealed (p = 0.54), so I kept Soup.
 
-- n이 작고 Judge 노이즈가 크다. 같은 답을 다시 채점하면 평균이 0.15 정도 움직였다.
+![Targeted training improved the development count by 70 but gained only 12 on sealed questions, p = 0.54.](docs/assets/selection.svg)
 
-### 형식 지표 (540문항, 규칙 기반)
+## Could one adapter cut training time?
 
-| 지표 | Base | A0 |
-|---|---:|---:|
-| 40어절 이하 준수율 | 88.3% | **100%** |
-| 평균 어절 수 | 19.0 | 16.0 |
-| 128 토큰 한도에 걸려 잘린 답 | 42 | **0** |
-| 한자 섞인 답 | 11 | **0** |
-| 존댓말 답 | 444 | **0** |
+K-LoRA256 used **2.8 fewer A40 hours** and scored **1.5 percentage points lower**. Before switching to LoRA, I would check whether that gap holds on fresh questions with a second grader.
 
-### 측정 조건
+![Dev3 dev graded by Claude. Soup scored 411/1,330 (30.9%) in 5.4 A40 hours. Rank-256 LoRA scored 391/1,330 (29.4%) in 2.6 hours. Equivalence was not tested.](docs/assets/efficiency.svg)
 
-- A0의 540문항 답변은 RunPod A40(CUDA FP16)에서, Base 답변은 로컬 CPU(FP32)에서 생성했다.
-  Base는 공개 질문 11개에서 두 환경의 답이 byte 단위로 같았다(`docs/progress/P1_baseline_B0.md`).
-- Judge는 LLM이므로 절대 점수가 아니라 두 모델의 상대 비교로 읽어야 한다.
-- 문항, 참조 답, 모델 답변 원문은 비공개이고, 이 저장소에는 집계 수치만 둔다.
+**Remaining weakness** — Soup answered just 13 of 102 [calculation questions](docs/assets/calculation.svg) correctly under greedy decoding (Claude, Dev3 dev).
 
-## Full Fine-tuning vs 고랭크 LoRA (2026-12-19)
+## Korean QA examples
 
-최종 모델 K-TIDE Soup은 Full Fine-tuning 모델 세 개의 가중치 평균이다. 세 모델 모두 48GB GPU(A40)에서 학습했다. Full FT는 기울기와 Adam 상태만 계산해도 18.5GB(1.54B × 12바이트)라 16GB GPU에 들어가지 않는다.
-제출 뒤에 질문 하나를 확인했다. **16GB GPU(T4) 메모리 안에서 LoRA로도 같은 수준이 나오는가?**
+![Eight evaluation sets with newly written Korean questions and answers.](docs/assets/qa-examples.svg)
 
-### 설정
-
-같은 데이터 풀(23,473행. K-PA는 검증 45행과 증강 파생 212행을 빼고 23,216행으로 학습), 같은 출발점(원본 Qwen2.5-1.5B-Instruct), 같은 8 epoch로 두 학습 레시피를 비교했다. 학습 방법(Full FT vs LoRA) 외에 학습률 일정과 정밀도도 다르다(아래 한계 참고).
-
-| | K-PA@8 (Full FT) | K-LoRA256 |
-|---|---|---|
-| 학습 파라미터 | 전체 1.5B | LoRA 어댑터만 (rank 256, α 512, 모든 linear 층), 원본 가중치 고정 |
-| 학습률 | 3e-5 고정, 마지막 epoch만 선형 cooldown | 1e-4, cosine 감소 |
-| 정밀도 | BF16 | FP16 (T4는 BF16 미지원) |
-| GPU 메모리 | 최대값 기록 없음 (48GB A40에서 학습). 기울기+Adam 상태 계산값 18.5GB | 프로세스 메모리를 15,000MiB로 제한. 실제 최대 할당 **10,706MiB** (기울기+Adam 계산값 3.5GB) |
-| 학습 시간 (A40, `train_runtime` 합) | 11,462초 (epoch마다 도는 평가 1,178초 포함) | 9,402초 (epoch별 생성 평가 없음) |
-
-### 결과 (Dev3 dev 1,330문항, 같은 Claude 채점기)
-
-| 모델 | 완전정답 | 부분정답 | 점수 (0/1/2 합) |
-|---|---:|---:|---:|
-| K-RF | 285 | 380 | 950 |
-| K-PA@8 (Full FT) | 354 | 419 | 1,127 |
-| **K-LoRA256** | **391** | 379 | 1,161 |
-| K-TIDE Soup (Full FT 3개 평균, 최종) | 411 | 394 | 1,216 |
-
-- 완전정답 부호검정 결과, K-LoRA256은 K-PA@8보다 유의하게 높았다(157승 120패, p = 0.030).
-- K-TIDE Soup과는 유의한 차이가 없었다(126승 146패, p = 0.25). Soup이 숫자로는 앞서므로 최종 모델은 그대로 둔다.
-- K-LoRA256은 용어 회상, 비교, 이유 설명 유형에서 Soup과 같거나 조금 높았다. 정의, 나열, 응용 유형에서는 낮았다.
-
-### 학습 비용 (같은 A40 GPU, `train_runtime` 합)
-
-| | 학습 횟수 | 필요 GPU 메모리 | 학습 시간 | Dev3 dev 완전정답 |
-|---|---:|---|---:|---:|
-| K-TIDE Soup | 3회 (K-RF 3,449초 + K-PA 11,462초 + K-CFT 4,435초) + 가중치 평균 | 48GB A40에서 학습 (기울기+Adam만 18.5GB, 계산값) | 19,346초 (5.4시간) | 411 |
-| K-LoRA256 | 1회 | 메모리 15,000MiB 제한, 실측 최대 10.7GB | 9,402초 (2.6시간) | 391 (Soup과 차이 유의하지 않음, p = 0.25) |
-
-- K-LoRA256은 Soup보다 완전정답 비율이 1.5%p 낮았다(짝 비교 95% 구간 약 −3.9%p ~ +0.9%p). 차이를 보이지는 못했지만, **동등성을 검정하지 않았으므로 "같은 수준"이라고 말할 수는 없다.**
-- Soup 쪽 시간에는 epoch마다 도는 생성 평가가 들어 있다(K-PA 1,178초, K-CFT 418초, K-RF는 기록 없음). 이를 빼도 Soup의 학습 시간은 K-LoRA256보다 길다.
-- Soup의 K-CFT는 3 epoch를 학습한 뒤 epoch 1을 골랐다.
-- 데이터 구축 비용은 위 표에 들어 있지 않다.
-
-### 한계
-
-- **방법만 바꾼 비교가 아니다.** K-PA@8과 비교하면 학습률 일정(고정+cooldown vs cosine)과 정밀도(BF16 vs FP16)도 달랐다.
-- **이전 실험과 결과가 반대다.** 906행, LoRA rank 16 조건에서는 LoRA가 Full FT에 졌다(Dev 156문항 정답 6 vs 24, p = 0.001). 23,473행, rank 256에서는 반대로 나왔다. 두 조건 사이의 어느 요인이 결과를 바꿨는지는 따로 실험하지 않았다.
-- **T4에서 직접 학습하지 않았다.** 학습은 A40에서 했고, 메모리만 16GB 아래로 제한했다. T4 학습 시간은 GPU 성능 비율(T4가 A40의 1/2.5–1/4)로 계산한 추정치 6.5–10.5시간이다.
-- **평가 조건이 하나다.** 평가셋 1개(Dev3 dev), 채점기 1개(Claude), 시드 1개다. sealed에서는 평가하지 않았다.
-- validation loss는 epoch 1 이후 계속 올랐다(0.88 → 1.16). epoch별 체크포인트를 저장하지 않아 epoch 8 외의 시점은 평가하지 못했으므로, 그 사이 점수가 어떻게 변했는지는 모른다.
-- K-LoRA256 학습 중 몇 분 동안 같은 GPU에서 다른 추론 테스트가 함께 돌았다. 9,402초는 단독 실행보다 약간 길 수 있다.
-
-## 추론 시점 실험: 계산기 tool calling과 MBR (2026-12-19)
-
-계산 문제는 최종 모델의 가장 약한 유형이다(Dev3 dev 계산 102문항 중 완전정답 13).
-틀린 89문항을 원인별로 나누면 개념 37, 식 세우기 31, 산술 15, 미완성 6이었다.
-학습을 더 하지 않고 추론 단계에서 두 가지를 시험했다.
-
-| 실험 | 방법 |
-|---|---|
-| V3 tool calling | Soup에서 1 epoch 이어 학습(Full FT, lr 1e-5, 8,004행 = 계산기 호출 행 2,004 + 기존 데이터 6,000, A40 743초). 모델이 `calculate(expression)`을 호출하면 안전한 수식 계산기(AST, eval 없음)가 값을 돌려준다. 형식이 틀리면 도구 없이 다시 생성한다 |
-| V2 MBR | Soup에서 샘플 5개(temperature 0.7, top-p 0.9)를 뽑고, 서로 글자 3-gram이 가장 많이 겹치는 답을 고른다 |
-
-### 결과 (Dev3 dev 계산 102문항, 같은 Claude 채점기)
-
-| 모델 | 완전정답 | 부분정답 | 점수 |
-|---|---:|---:|---:|
-| K-TIDE Soup (greedy) | 13 | 5 | 31 |
-| V3 tool calling | 7 | 3 | 17 |
-| V2 MBR | 15 | 5 | 35 |
-
-- V3 vs Soup: 1승 7패(p = 0.070). 개선 근거가 없다.
-- V2 vs Soup: 7승 5패(p = 0.77). 개선을 보이지 못했다.
-- 두 실험 모두 채택하지 않았다. 계산 외 유형은 채점하지 않았다.
-
-### V3: 계산기를 불렀지만 최종 답이 계산기 값과 달랐다
-
-- 계산 문제 102개 중 101개에서 계산기를 호출했다. 호출 형식은 148회 중 135회(91%) 올바랐다. 계산이 아닌 문제에서도 47회 호출했다.
-
-| 계산 문제에서의 행동 | 문항 | V3 완전정답 | 같은 문항의 Soup |
-|---|---:|---:|---:|
-| 계산기 결과를 최종 답에 씀 | 33 | 7 | 7 |
-| 최종 숫자가 계산기 값과 다름 | 63 | 0 | 4 |
-| 형식 오류로 도구 없이 재생성 | 5 | 0 | 2 |
-| 호출 안 함 | 1 | 0 | 0 |
-
-- 두 경우의 정답률 차이는 유의했다(Fisher p = 0.0004). 다만 관찰 결과다. 계산기 값이 중간값이었거나 반올림한 경우를 구분하지 않았고, 어려운 문제일수록 식과 답이 함께 틀렸을 수 있다.
-- 결과를 써도 33문항 중 7문항만 맞았고, Soup과 같았다. 계산기는 산술만 고친다. 오답 대부분은 식을 세우는 단계에서 생겼다.
-
-### V2: 샘플이 서로 다른 답을 냈다
-
-- 샘플 5개의 최종 숫자가 2개 이하로만 일치한 문항이 102개 중 51개였다. 5개 모두 같은 문항은 17개였다.
-- 샘플 하나의 정답률이 낮으면 다수결이나 중심 선택은 흔한 오답을 고른다. 또 글자 일치도는 정답 여부가 아니라 표현의 흔함을 잰다.
-
-## 문서
-
-- [`docs/README.md`](docs/README.md): 문서 안내 (어디에 무엇이 있는지)
-- [`TECHNIQUES_REPORT.md`](TECHNIQUES_REPORT.md): 지금까지 시도한 기법과 결과 전체 (평가 체계, 데이터, 학습, 기법별 판정)
-- `docs/progress/`: 단계별 진행 기록
-- `docs/decisions/`: 결정 기록(ADR). ADR-0001은 `generation_config.json` byte-copy 규칙이다.
-- `AGENTS.md`: 저장소 작업 규칙
-
-## 사용법
-
-```bash
-uv sync
-uv run pytest -q
-uv run python -m ktide.generate --model-dir <dir> --condition <ID>
-uv run python -m ktide.evalset.score <run_dir> --backend claude --split gold_qa --skip-rubric --repeats 1
-```
+[Evaluation review (Korean)](docs/progress/portfolio_review_2026-12-20.md) · [Training details](docs/experiment-notes.md) · [Weight averaging](src/ktide/train/merge.py) · [Reproduction guide](docs/reproduction.md)

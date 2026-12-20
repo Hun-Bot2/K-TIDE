@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 303" width="900" height="303" font-family="Arial,Helvetica,sans-serif" role="img"><title>Training pool growth</title><rect width="900" height="303" fill="white"/>
+<text x="24" y="33" font-size="22" fill="#182536" font-weight="700">Training pool growth</text>
+<text x="773" y="32" font-size="16" fill="#344357" font-weight="700">DEC 2026</text>
+<text x="24" y="60" font-size="16" fill="#48596D" font-weight="400">QA pairs before filtering and validation splits</text>
+<text x="24" y="98" font-size="16" fill="#48596D" font-weight="400">Dec 10</text>
+<text x="96" y="98" font-size="17" fill="#182536" font-weight="700">L1 / L4 / F2</text>
+<rect x="228" y="78" width="360" height="25" fill="#F5F6F9" rx="9"/>
+<rect x="228" y="78" width="13.9" height="25" fill="#8290A4" rx="9"/>
+<text x="603" y="98" font-size="18" fill="#182536" font-weight="700">906</text>
+<text x="688" y="98" font-size="16" fill="#48596D" font-weight="400">Original QA</text>
+<text x="24" y="142" font-size="16" fill="#48596D" font-weight="400">Dec 10</text>
+<text x="96" y="142" font-size="17" fill="#182536" font-weight="700">AUG</text>
+<rect x="228" y="122" width="360" height="25" fill="#F5F6F9" rx="9"/>
+<rect x="228" y="122" width="46.15" height="25" fill="#8290A4" rx="9"/>
+<text x="603" y="142" font-size="18" fill="#182536" font-weight="700">3,009</text>
+<text x="688" y="142" font-size="16" fill="#48596D" font-weight="400">+2,103 variants</text>
+<text x="24" y="186" font-size="16" fill="#48596D" font-weight="400">Dec 11</text>
+<text x="96" y="186" font-size="17" fill="#182536" font-weight="700">A0</text>
+<rect x="228" y="166" width="360" height="25" fill="#F5F6F9" rx="9"/>
+<rect x="228" y="166" width="140.38" height="25" fill="#8290A4" rx="9"/>
+<text x="603" y="186" font-size="18" fill="#182536" font-weight="700">9,153</text>
+<text x="688" y="186" font-size="16" fill="#48596D" font-weight="400">Broader coverage</text>
+<text x="24" y="230" font-size="16" fill="#48596D" font-weight="400">Dec 14</text>
+<text x="96" y="230" font-size="17" fill="#182536" font-weight="700">K-RF</text>
+<rect x="228" y="210" width="360" height="25" fill="#F5F6F9" rx="9"/>
+<rect x="228" y="210" width="183.4" height="25" fill="#8290A4" rx="9"/>
+<text x="603" y="230" font-size="18" fill="#182536" font-weight="700">11,958</text>
+<text x="688" y="230" font-size="16" fill="#48596D" font-weight="400">Reasoning first</text>
+<text x="24" y="274" font-size="16" fill="#48596D" font-weight="400">Dec 17</text>
+<text x="96" y="274" font-size="17" fill="#182536" font-weight="700">K-PA / K-CFT</text>
+<rect x="228" y="254" width="360" height="25" fill="#F5F6F9" rx="9"/>
+<rect x="228" y="254" width="360.0" height="25" fill="#344357" rx="9"/>
+<text x="603" y="274" font-size="18" fill="#182536" font-weight="700">23,473</text>
+<text x="688" y="274" font-size="16" fill="#48596D" font-weight="400">+11,515 paraphrases</text>
+</svg>

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 550" width="900" height="550" font-family="Arial,Helvetica,Apple SD Gothic Neo,Malgun Gothic,Noto Sans CJK KR,sans-serif" role="img"><title>What the Korean QA task looks like</title><rect width="900" height="550" fill="white"/>
+<text x="24" y="33" font-size="22" fill="#182536" font-weight="700">What the Korean QA task looks like</text>
+<text x="24" y="61" font-size="16" fill="#48596D" font-weight="400">Newly written examples · Original evaluation pairs remain private.</text>
+<rect x="16" y="80" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="30" y="105" font-size="18" fill="#344357" font-weight="700">Dev   ·   156</text>
+<text x="30" y="127" font-size="15" fill="#48596D" font-weight="400">Repeated checkpoint selection</text>
+<text x="30" y="152" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="56" y="152" font-size="16" fill="#182536" font-weight="400">학습 중 Dropout은 어떤 역할을 하나요?</text>
+<text x="30" y="175" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="56" y="175" font-size="16" fill="#182536" font-weight="400">일부 활성값을 무작위로 0으로 만들어 과적합을 줄입니다.</text>
+<rect x="454" y="80" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="468" y="105" font-size="18" fill="#344357" font-weight="700">Gold QA   ·   120</text>
+<text x="468" y="127" font-size="15" fill="#48596D" font-weight="400">Manually checked reference answers</text>
+<text x="468" y="152" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="494" y="152" font-size="16" fill="#182536" font-weight="400">서로 다른 두 토큰이 같은 Embedding을 쓸 수 있나요?</text>
+<text x="468" y="175" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="494" y="175" font-size="16" fill="#182536" font-weight="400">네. 두 토큰에 같은 벡터를 할당하면 됩니다.</text>
+<rect x="16" y="196" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="30" y="221" font-size="18" fill="#344357" font-weight="700">test_unseen   ·   50</text>
+<text x="30" y="243" font-size="15" fill="#48596D" font-weight="400">Held-out concepts in the research split only</text>
+<text x="30" y="268" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="56" y="268" font-size="16" fill="#182536" font-weight="400">Stemming은 단어에서 주로 무엇을 제거하나요?</text>
+<text x="30" y="291" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="56" y="291" font-size="16" fill="#182536" font-weight="400">접미사 같은 접사를 제거합니다.</text>
+<rect x="454" y="196" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="468" y="221" font-size="18" fill="#344357" font-weight="700">Basic   ·   120</text>
+<text x="468" y="243" font-size="15" fill="#48596D" font-weight="400">Direct checks of core concepts</text>
+<text x="468" y="268" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="494" y="268" font-size="16" fill="#182536" font-weight="400">Tokenizer의 출력은 무엇인가요?</text>
+<text x="468" y="291" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="494" y="291" font-size="16" fill="#182536" font-weight="400">입력 텍스트를 분할한 토큰의 나열입니다.</text>
+<rect x="16" y="312" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="30" y="337" font-size="18" fill="#344357" font-weight="700">Challenge   ·   100</text>
+<text x="30" y="359" font-size="15" fill="#48596D" font-weight="400">Multi-step reasoning and comparisons</text>
+<text x="30" y="384" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="56" y="384" font-size="16" fill="#182536" font-weight="400">Recall이 1이고 Precision이 0.5라면 F1은 얼마인가요?</text>
+<text x="30" y="407" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="56" y="407" font-size="16" fill="#182536" font-weight="400">F1은 두 값의 조화평균이므로 2/3입니다.</text>
+<rect x="454" y="312" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="468" y="337" font-size="18" fill="#344357" font-weight="700">Dev2   ·   384</text>
+<text x="468" y="359" font-size="15" fill="#48596D" font-weight="400">Blind comparison of candidate models</text>
+<text x="468" y="384" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="494" y="384" font-size="16" fill="#182536" font-weight="400">학습 전에 데이터 순서를 왜 섞나요?</text>
+<text x="468" y="407" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="494" y="407" font-size="16" fill="#182536" font-weight="400">원래의 데이터 순서가 학습에 미치는 영향을 줄입니다.</text>
+<rect x="16" y="428" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="30" y="453" font-size="18" fill="#344357" font-weight="700">Dev3 dev   ·   1,330</text>
+<text x="30" y="475" font-size="15" fill="#48596D" font-weight="400">Find weaknesses across 249 known concepts</text>
+<text x="30" y="500" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="56" y="500" font-size="16" fill="#182536" font-weight="400">모든 메일을 스팸으로 분류하면 어떻게 되나요?</text>
+<text x="30" y="523" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="56" y="523" font-size="16" fill="#182536" font-weight="400">스팸을 모두 찾지만 정상 메일도 모두 오분류합니다.</text>
+<rect x="454" y="428" width="430" height="108" fill="#F3F6FA" rx="9"/>
+<text x="468" y="453" font-size="18" fill="#344357" font-weight="700">Dev3 sealed   ·   1,334</text>
+<text x="468" y="475" font-size="15" fill="#48596D" font-weight="400">Final checks on the same 249 concepts</text>
+<text x="468" y="500" font-size="16" fill="#344357" font-weight="700">Q</text>
+<text x="494" y="500" font-size="16" fill="#182536" font-weight="400">스팸 판정 10건 중 8건이 맞다면 Precision은?</text>
+<text x="468" y="523" font-size="16" fill="#344357" font-weight="700">A</text>
+<text x="494" y="523" font-size="16" fill="#182536" font-weight="400">Precision은 8/10이므로 80%입니다.</text>
+</svg>
