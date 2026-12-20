@@ -123,9 +123,9 @@ def benchmarks():
     if not release["rows"]:
         return "<p>Evaluation pending.</p>"
     charts = ""
-    for name, total, original, tuned in release["rows"]:
+    for name, total, single, soup in release["rows"]:
         bars = ""
-        for model, count in (("Qwen", original), ("K-TIDE", tuned)):
+        for model, count in (("K-PA", single), ("Soup", soup)):
             if not 0 <= count <= total or total <= 0:
                 raise ValueError(f"Invalid scores for {name}")
             pct = count * 100 / total
@@ -135,10 +135,10 @@ def benchmarks():
               <b>{pct:.1f}%</b><span>{count}/{total}</span>
             </div>"""
         charts += f"""
-        <section><div><h3>{name}</h3>{release["descriptions"][name]}</div>
+        <section class="{name.lower()}"><div><h3>{name}</h3>{release["descriptions"][name]}</div>
         <div>{bars}</div></section>"""
-    return f"""<h2>Accuracy</h2>
-        <p>Only fully correct answers count. {release["grading"]}</p>{charts}"""
+    return f"""<h2>Recorded evaluation · K-PA vs. Soup</h2>
+        <p>{release["grading"]}</p>{charts}"""
 
 
 css = """
@@ -218,13 +218,16 @@ body .gradio-container {max-width:964px!important;margin:auto!important;padding:
 #results section {display:grid;grid-template-columns:38% 1fr;gap:18px;
  align-items:center;padding:13px 0;border-bottom:1px solid #ddd}
 #results h3 {font-size:16px!important;margin-bottom:3px!important}
-.score {display:grid;grid-template-columns:51px 1fr 51px 50px;align-items:center;
+.score {display:grid;grid-template-columns:51px 1fr 51px 78px;align-items:center;
  gap:7px;font-variant-numeric:tabular-nums;text-align:right}
 .score+.score {margin-top:5px}
 .score span:first-child {text-align:left}
 .track {background:#d5d9dd;height:11px;border-radius:3px;overflow:hidden}
 .track div {background:#505967;height:100%}
-.score+.score .track div {background:#087960}
+.claude .track div {background:#eaa578}
+.claude .score+.score .track div {background:#ce551c}
+.codex .track div {background:#91b6e8}
+.codex .score+.score .track div {background:#2868c7}
 #results nav {display:flex;flex-wrap:wrap;gap:18px;margin-top:16px}
 #results nav a {font:inherit!important;font-weight:550!important;text-decoration:none!important}
 #results nav a:hover {text-decoration:underline!important;text-underline-offset:3px}
@@ -246,7 +249,7 @@ body .gradio-container {max-width:964px!important;margin:auto!important;padding:
  #answers :is(#original,#tuned) {padding:8px 0;min-height:126px;gap:8px;
  width:100%!important;min-width:0!important;flex:auto!important}
  #answers #tuned {border-left:0;border-top:1px solid #ddd;padding-top:20px}
- .score {gap:6px;font-size:13px;grid-template-columns:46px 1fr 46px 48px}
+ .score {gap:6px;font-size:13px;grid-template-columns:46px 1fr 46px 70px}
 }
 """
 
@@ -292,7 +295,7 @@ with gr.Blocks(title="K-TIDE · Model comparison", analytics_enabled=False) as d
     gr.HTML(
         """
         <h1>K-TIDE <span>· Model comparison</span></h1>
-        <p>K-TIDE specializes in Korean NLP knowledge questions, not general conversation.</p>
+        <p>Compare Qwen and K-TIDE Soup on Korean NLP and ML questions. GPU queues can delay results.</p>
     """,
         elem_id="intro",
     )
@@ -363,7 +366,7 @@ with gr.Blocks(title="K-TIDE · Model comparison", analytics_enabled=False) as d
     request.success(None, js=state_js("Complete"), queue=False, api_name=False)
     request.failure(None, js=state_js("Failed"), queue=False, api_name=False)
     gr.HTML(
-        """<p lang="ko">과제 답변 조건은 <strong>공백 기준 30~40어절</strong>입니다.
+        """<p lang="ko">K-TIDE의 답변 목표는 <strong>공백 기준 40어절 이하</strong>입니다.
         범위를 벗어난 답변도 그대로 표시합니다.</p>
         <p>Identical prompt and chat template · BF16 · Greedy decoding ·
         128 new tokens maximum · Preset answers may be cached</p>""",
@@ -372,11 +375,12 @@ with gr.Blocks(title="K-TIDE · Model comparison", analytics_enabled=False) as d
     gr.HTML(
         benchmarks()
         + f"""
-        <p class="limits"><strong>Grader agreement</strong> · {release["validation"]}</p>
+        <p class="limits"><strong>Dev3 sealed</strong> · {release["validation"]}</p>
         <p>These tests cover a narrow domain. Answers may contain errors or stop mid-sentence.</p>
         <nav><a target="_blank" rel="noopener noreferrer" href="{github}">GitHub</a>
         <a target="_blank" rel="noopener noreferrer" href="https://huggingface.co/{release["repo"]}">
             K-TIDE model</a>
+        <a target="_blank" rel="noopener noreferrer" href="https://huggingface.co/datasets/HunBot/K-TIDE-Dataset">Run records</a>
         <a target="_blank" rel="noopener noreferrer" href="https://huggingface.co/{base}">
             Original Qwen</a></nav>
     """,
