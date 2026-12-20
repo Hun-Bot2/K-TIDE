@@ -4,6 +4,8 @@
 
 **K-TIDE Soup scored 36.0%** on Dev3 sealed (480/1,334 fully correct, Claude). It combines three Qwen2.5-1.5B-Instruct checkpoints for Korean NLP/ML answers of **40어절 이하**.
 
+The base model was not graded on Dev3, so this score has no same-set baseline. On the earlier 156-question Dev set (Claude), base Qwen gave 4 fully correct answers (2.6%) and the first fine-tune, A0, gave 99 (63.5%); that set was also reused for checkpoint selection.
+
 ![Guide to K-TIDE model checkpoints and evaluation sets](docs/assets/glossary.svg)
 
 ## Did averaging beat the strongest individual checkpoint?
@@ -41,6 +43,8 @@ K-ETA targeted weaknesses identified on Dev3 dev. I required a significant gain 
 ## Could one adapter cut training time?
 
 K-LoRA256 used **2.8 fewer A40 hours** and scored **1.5 percentage points lower**. Before switching to LoRA, I would check whether that gap holds on fresh questions with a second grader.
+
+The hours are `train_runtime` sums. Soup's include in-training evaluation (K-PA 1,178 s, K-CFT 418 s; K-RF unknown), and the two recipes also differ in precision and learning-rate schedule, so the saving is approximate.
 
 ![Dev3 dev graded by Claude. Soup scored 411/1,330 (30.9%) in 5.4 A40 hours. Rank-256 LoRA scored 391/1,330 (29.4%) in 2.6 hours. Equivalence was not tested.](docs/assets/efficiency.svg)
 
