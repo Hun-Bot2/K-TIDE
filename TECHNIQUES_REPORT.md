@@ -1,6 +1,6 @@
-# K-TIDE 기법 보고서: 지금까지 시도한 방법과 결과 (2026-11-24 ~ 2026-12-12)
+# K-TIDE 기법 보고서: 시도한 방법, 결과, 공부 자료 (2026-11-24 ~ 2026-12-19)
 
-> **12-14 ~ 12-18 후속(v1.8 R, v2.0 재표현, ABR 가중치 병합 = 최종 제출, Dev3, 오답 노트 E): `docs/progress/v2_0_final.md`.**
+> 0~8절은 2026-12-12 기준 기록이다. 12-14 ~ 12-19 후속은 [9절](#9-후속-요약-2026-12-14--12-19), 공부와 다음 단계 자료는 [10~12절](#10-공부-가이드-주제별로-우리가-한-것과-읽을-논문)에 있다.
 
 작성 2026-12-12. 실행해서 기록된 수치만 쓴다. 문항, 참조 답, 모델 답변 원문은 넣지 않는다(집계 수치만).
 출처: `docs/progress/*.md`, `docs/research/*.md`, `docs/decisions/`, 실험 로그
@@ -335,3 +335,195 @@
 4. **혼합 비율 실험.** v1.7을 전부가 아니라 일부(예: 500행)만 섞는 data mixture ablation.
 5. **교사 재작성(A4/A5) 실행.** 준비된 paired 데이터로 재작성 효과를 측정한다.
 6. **최종 확인셋 보호.** 남은 실험에서는 Gold와 test_unseen을 선택에 쓰지 않는다.
+
+---
+
+## 9. 후속 요약 (2026-12-14 ~ 12-19)
+
+상세 기록: [`docs/progress/v2_0_final.md`](docs/progress/v2_0_final.md), [`docs/experiment-notes.md`](docs/experiment-notes.md). 정답 수는 특별한 표시가 없으면 Claude 채점기 기준이다.
+
+| 날짜 | 실험 | 한 일 | 결과 | 판정 |
+|---|---|---|---|---|
+| 12-14 | K-RF (v1.8 R) | 답을 "근거 → 결론" 순서로 바꾸고 계산 행 추가 | Challenge 계산 0 → 9/20. 형식만의 효과는 분리하지 않음 | 채택 (재료) |
+| 12-17 | K-PA, K-CFT (v2.0) | 답은 그대로 두고 질문 표현 11,515개 추가 | Dev2 384문항에서 K-PA@8 212 vs K-RF 158 (87승 33패, p < 0.001). Basic·Challenge는 낮았으나 유의하지 않음 | 채택 (재료) |
+| 12-18 | **K-TIDE Soup** | K-RF, K-PA@8, K-CFT@1 가중치 균등 평균 | Dev3 dev 411 vs K-PA@8 354 (p = 0.0007). Codex 채점은 380 vs 354 (p = 0.13). Dev3 sealed 480/1,334 (36.0%) | **최종 제출** |
+| 12-18 | K-ETA (오답 노트) | Dev3 dev 약점 개념으로 새 문항 1,418개 학습 | dev 481(+70)이었지만 sealed 492 vs 480 (p = 0.54). 참 진술 완전정답 69 → 46, 원인은 확정 못 함 | 미채택 |
+| 12-19 | K-LoRA256 | 같은 데이터로 LoRA r256 1회 학습 | 391 vs Soup 411 (p = 0.25, 차이를 보이지 못함. 동등성은 검정하지 않음). 학습 시간 9,402초 vs 19,346초 (Soup은 학습 중 평가 포함) | 참고 |
+| 12-19 | 계산기 tool calling | Soup에 계산기 호출 행으로 1 epoch 추가 학습 | 계산 7 vs Soup 13 (p = 0.070). 63문항에서 최종 숫자가 계산기 값과 달랐음 | 미채택 |
+| 12-19 | MBR 선택 | 샘플 5개 중 글자 3-gram 중심 답 선택 | 계산 15 vs 13 (p = 0.77) | 미채택 |
+
+이 기간의 교훈:
+
+1. **같은 출발점과 같은 답 형식이면 가중치 평균이 단일 모델보다 나았다.** 형식이 다른 두 모델의 평균(12-15)은 실패했다. 필요조건인지는 검증하지 않았다.
+2. **개발셋에서 크게 이긴 것이 새 문항에서 유지되지 않을 수 있다.** K-ETA는 dev에서 +70이었지만 sealed에서는 +12였다. 개발셋을 학습 데이터 설계에 쓰면 낙관적이 된다.
+3. **도구를 부르는 법과 결과를 쓰는 법은 다르다.** 호출은 101/102문항에서 했지만 결과를 최종 답에 반영한 문항은 33개였다.
+
+---
+
+## 10. 공부 가이드: 주제별로 우리가 한 것과 읽을 논문
+
+**공부 방법.** 주제마다 ① K-TIDE에서 무엇을 했고 결과가 어땠는지 말하고, ② 핵심 식이나 개념을 손으로 써 보고, ③ 아래 논문의 초록·그림·결론을 읽고 우리 조건과 다른 점을 한 문장으로 정리한다.
+
+- **◆** = 우리가 실제로 적용한 기법의 근거 논문이다. 원문을 정독하는 우선순위가 높다.
+- **◇** = 배경을 넓히는 참고 논문이다.
+- 모든 링크는 2026-12-20에 arXiv 또는 ACL Anthology에서 제목, 연도, 1저자를 확인했다.
+
+### 10.1 생성과 답 형식
+
+- **우리가 한 것:** 평가가 greedy 1회라서, 결론을 먼저 쓰면 계산 전에 값이 정해진다. 그래서 근거를 먼저, 결론을 마지막에 쓰게 했다(K-RF).
+- ◆ Wei et al., *Chain-of-Thought Prompting Elicits Reasoning in Large Language Models* (2022). https://arxiv.org/abs/2201.11903
+
+### 10.2 SFT 손실과 마스킹
+
+- **우리가 한 것:** 원본 Chat Template을 유지하고 assistant 토큰에만 loss를 걸었다(`src/ktide/train/data.py`). `generation_config.json`은 바이트 그대로 복사했다(ADR-0001).
+- 식: L = −(1/|A|) Σ_{t∈A} log p(y_t | y_<t), A는 assistant 토큰 집합.
+
+### 10.3 Loss와 과제 점수가 다르게 움직이는 이유
+
+- **우리가 한 것:** validation loss는 1~2 epoch부터 올랐지만 과제 점수는 계속 올랐다. 그래서 체크포인트를 과제 지표로 골랐다.
+- ◇ Guo et al., *On Calibration of Modern Neural Networks* (ICML 2017). https://arxiv.org/abs/1706.04599
+- ◇ Chang et al., *From Checkpoint Variation to Selection Gains in Supervised Fine-Tuning* (2026). https://arxiv.org/abs/2609.36569
+
+### 10.4 옵티마이저와 GPU 메모리
+
+- **우리가 한 것:** Full FT는 48GB A40에서, K-LoRA256은 15GB 제한 아래 최대 10.7GB로 학습했다. FP16과 gradient checkpointing을 썼다.
+- ◆ Kingma & Ba, *Adam* (2014). https://arxiv.org/abs/1412.6980
+- ◆ Loshchilov & Hutter, *Decoupled Weight Decay Regularization* (AdamW, 2017). https://arxiv.org/abs/1711.05101
+- ◆ Micikevicius et al., *Mixed Precision Training* (2017). https://arxiv.org/abs/1710.03740
+- ◆ Chen et al., *Training Deep Nets with Sublinear Memory Cost* (2016). https://arxiv.org/abs/1604.06174
+
+### 10.5 학습률 일정
+
+- **우리가 한 것:** K-PA는 3e-5 고정 후 마지막 epoch 선형 cooldown(WSD 형태), K-LoRA256은 cosine. A0에서 cooldown이 Dev +13이었다.
+- ◆ Hägele et al., *Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations* (2024). https://arxiv.org/abs/2405.18392
+- ◆ Hu et al., *MiniCPM* (2024, WSD 일정). https://arxiv.org/abs/2404.06395
+- ◇ Loshchilov & Hutter, *SGDR* (2016, cosine). https://arxiv.org/abs/1608.03983
+
+### 10.6 하이퍼파라미터 탐색
+
+- **우리가 한 것:** 학습률 후보를 2 epoch씩 돌리고, bootstrap으로 뒤질 확률이 0.9 이상인 후보만 탈락시켰다(`src/ktide/train/adaptive.py`).
+- ◆ Li et al., *Hyperband* (2016, successive halving 포함). https://arxiv.org/abs/1603.06560
+
+### 10.7 데이터: 질문 다양화와 지식 추출
+
+- **우리가 한 것:** 같은 답에 질문 표현을 늘렸다(v1.3 증강, v2.0 11,515개). 반대로 사고 유형 데이터 2,525행 추가(v1.7)는 역효과였다.
+- ◆ Allen-Zhu & Li, *Physics of Language Models: Part 3.1, Knowledge Storage and Extraction* (2023). https://arxiv.org/abs/2309.14316
+- ◇ Allen-Zhu & Li, *Part 3.2, Knowledge Manipulation* (2023). https://arxiv.org/abs/2309.14402
+- ◇ Berglund et al., *The Reversal Curse* (2023). https://arxiv.org/abs/2309.12288
+- ◇ Muennighoff et al., *Scaling Data-Constrained Language Models* (2023, 데이터 반복). https://arxiv.org/abs/2305.16264
+- ◇ Ovadia et al., *Fine-Tuning or Retrieval? Comparing Knowledge Injection in LLMs* (2023). https://arxiv.org/abs/2312.05934
+- ◇ Gekhman et al., *Does Fine-Tuning LLMs on New Knowledge Encourage Hallucinations?* (2024). https://arxiv.org/abs/2405.05904
+
+### 10.8 LoRA와 Full FT
+
+- **우리가 한 것:** 906행·rank 16에서는 LoRA가 졌고(6 vs 24), 23,473행·rank 256에서는 Soup과 차이를 보이지 못했다. 두 조건 사이 어느 요인이 결과를 바꿨는지는 실험하지 않았다.
+- ◆ Hu et al., *LoRA* (2021). https://arxiv.org/abs/2106.09685
+- ◆ Biderman et al., *LoRA Learns Less and Forgets Less* (2024). https://arxiv.org/abs/2405.09673
+- ◇ Shuttleworth et al., *LoRA vs Full Fine-tuning: An Illusion of Equivalence* (2024). https://arxiv.org/abs/2410.21228
+- ◇ Kalajdzievski, *rsLoRA* (2023). https://arxiv.org/abs/2312.03732
+- ◇ Hayou et al., *LoRA+* (2024). https://arxiv.org/abs/2402.12354
+- ◇ Dettmers et al., *QLoRA* (2023). https://arxiv.org/abs/2305.14314
+
+### 10.9 가중치 평균
+
+- **우리가 한 것:** 최종 모델 K-TIDE Soup = 세 모델의 균등 평균(`src/ktide/train/merge.py`).
+- ◆ Wortsman et al., *Model soups* (ICML 2022). https://arxiv.org/abs/2203.05482
+- ◇ Wortsman et al., *Robust fine-tuning of zero-shot models* (WiSE-FT, 2021). https://arxiv.org/abs/2109.01903
+
+### 10.10 평가 통계
+
+- **우리가 한 것:** 같은 문항 위에서 두 모델을 비교했다(부호검정, paired bootstrap, 개념 단위 cluster bootstrap). sealed는 최종 판정에 한 번만 썼다.
+- ◆ Koehn, *Statistical Significance Tests for Machine Translation Evaluation* (EMNLP 2004, paired bootstrap). https://aclanthology.org/W04-3250/
+- ◆ Dror et al., *The Hitchhiker's Guide to Testing Statistical Significance in Natural Language Processing* (ACL 2018). https://aclanthology.org/P18-1128/
+- ◆ Dwork et al., *Preserving Statistical Validity in Adaptive Data Analysis* (2014, holdout 재사용 문제). https://arxiv.org/abs/1411.2664
+- 저장소 문서: [`docs/research/statistics_primer.md`](docs/research/statistics_primer.md)
+
+### 10.11 LLM-as-a-Judge
+
+- **우리가 한 것:** Claude reference judge가 주 채점기, Codex가 두 번째 채점기. 기존 채점 1,065건과의 일치는 Claude 82.7%(0/1/2점), 88.9%(완전정답 여부)였다.
+- ◆ Zheng et al., *Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena* (2023). https://arxiv.org/abs/2306.05685
+- ◇ Wang et al., *Large Language Models are not Fair Evaluators* (2023, 위치 편향). https://arxiv.org/abs/2305.17926
+
+### 10.12 추론 시점 기법: 도구와 샘플 선택
+
+- **우리가 한 것:** 계산기 tool calling(V3), 샘플 5개 중 MBR 선택(V2). 둘 다 미채택.
+- ◆ Schick et al., *Toolformer* (2023). https://arxiv.org/abs/2302.04761
+- ◆ Freitag et al., *MBR Decoding with Neural Metrics* (2021). https://arxiv.org/abs/2111.09388
+- ◆ Wang et al., *Self-Consistency Improves Chain of Thought Reasoning* (2022). https://arxiv.org/abs/2203.11171
+- ◇ Gao et al., *PAL: Program-aided Language Models* (2022). https://arxiv.org/abs/2211.10435
+- ◇ Yao et al., *ReAct* (2022). https://arxiv.org/abs/2210.03629
+
+### 10.13 증류와 교사 데이터
+
+- **우리가 한 것:** DistilQwen2.5의 하이퍼파라미터를 따랐지만(A2/A3) 효과가 신뢰구간 안이었다. 교사 모델(Claude, Codex)로 질문과 답을 만들었다.
+- ◆ Wang et al., *DistilQwen2.5* (2025). https://arxiv.org/abs/2504.15027
+- ◇ Hinton et al., *Distilling the Knowledge in a Neural Network* (2015). https://arxiv.org/abs/1503.02531
+
+### 10.14 추천 읽는 순서
+
+처음 공부한다면 이 순서를 권한다. 앞의 다섯 편이 최종 모델 설명에 직접 필요하다.
+
+1. Model soups → 2. Physics of LMs 3.1 → 3. LoRA → 4. LoRA Learns Less and Forgets Less → 5. Koehn 2004 / Dror 2018
+6. Chain-of-Thought → 7. Judging LLM-as-a-Judge → 8. Hägele 2024 → 9. Dwork 2014 → 10. Toolformer, Self-Consistency
+
+---
+
+## 11. 다음 단계(업그레이드)를 위한 읽을거리
+
+아직 적용하지 않았고, 다음 실험의 근거가 될 수 있는 논문이다. 적용 전에 진단과 전제 조건을 먼저 확인한다(사용자 규칙, 2026-12-14).
+
+| 방향 | 논문 | 우리 조건과 연결되는 질문 |
+|---|---|---|
+| 균등 평균 대신 병합 방법 개선 | Ilharco et al., *Editing Models with Task Arithmetic* (2022) https://arxiv.org/abs/2212.04089 | 재료 모델의 "변화량"을 더하고 빼면 균등 평균보다 나은가 |
+| | Yadav et al., *TIES-Merging* (2023) https://arxiv.org/abs/2306.01708 | 재료끼리 부호가 충돌하는 파라미터를 정리하면 나아지는가 |
+| | Yu et al., *Language Models are Super Mario* (DARE, 2023) https://arxiv.org/abs/2311.03099 | 변화량 일부를 버리고 다시 맞춰도 성능이 유지되는가 |
+| 교정 학습의 부작용 | Huang et al., *Large Language Models Cannot Self-Correct Reasoning Yet* (2023) https://arxiv.org/abs/2310.01798 | K-ETA에서 참 진술 정답이 줄어든 현상과 관련이 있는가 |
+| | Kumar et al., *Training Language Models to Self-Correct via Reinforcement Learning* (SCoRe, 2024) https://arxiv.org/abs/2409.12917 | 모델이 만든 교정 기록으로 SFT를 하면 행동이 무너진다는 보고를 우리 조건에서 재현할 수 있는가 |
+| | Wang et al., *From Passive Response to Proactive Correction* (2026) https://arxiv.org/abs/2608.25894 | 잘못된 전제를 고치도록 학습하면 맞는 전제까지 의심하게 되는가 |
+| LoRA와 Full FT의 차이 | Shuttleworth et al., *LoRA vs Full Fine-tuning: An Illusion of Equivalence* (2024) https://arxiv.org/abs/2410.21228 | 점수 차이를 보이지 못해도 모델 내부가 다르다면 무엇이 다른가 |
+| 체크포인트 선택 | Chang et al. (2026) https://arxiv.org/abs/2609.36569 | 검증 예산을 늘릴수록 선택 이득이 얼마나 커지는가 |
+
+---
+
+## 12. 용어집
+
+| 용어 | 한 줄 설명 | 이 저장소에서 |
+|---|---|---|
+| SFT (Supervised Fine-tuning) | 질문-답 쌍으로 사전학습 모델을 추가 학습하는 것 | 전체 프로젝트 |
+| Full Fine-tuning | 모델의 모든 가중치를 학습하는 방식 | K-RF, K-PA, K-CFT |
+| LoRA | 원래 가중치는 고정하고 작은 저랭크 행렬 두 개만 학습하는 방식. rank는 그 행렬의 크기 | K-LoRA256 (rank 256) |
+| Chat Template | 대화를 모델 입력 토큰으로 바꾸는 규칙. 바꾸면 학습과 추론 형식이 어긋난다 | 원본 유지 |
+| Assistant-only loss masking | system·user 토큰은 손실에서 빼고 답 토큰에만 손실을 거는 것 | `train/data.py` |
+| Greedy decoding | 매 단계 확률이 가장 높은 토큰만 고르는 생성 방식. 앞 토큰을 되돌릴 수 없다 | 평가 조건 |
+| NLL / validation loss | 정답 문구가 나올 확률의 음의 로그. 표현이 다른 맞는 답에는 불리하다 | 체크포인트 선택에 쓰지 않음 |
+| Epoch | 학습 데이터를 한 번 다 보는 단위 | K-PA@8 = 8 epoch 체크포인트 |
+| Warmup / Cosine / WSD / Cooldown | 학습률을 처음에 올리고, 줄이는 방식. WSD는 일정하게 두다 마지막에 짧게 줄인다 | K-PA는 WSD 형태 |
+| Successive halving | 여러 설정을 짧게 돌려 나쁜 것을 버리고 남은 것에 예산을 몰아주는 탐색 | adaptive 학습 |
+| AdamW | 기울기의 평균과 분산을 추적하는 옵티마이저 Adam에 weight decay를 분리한 것 | 모든 학습 |
+| Mixed precision (FP16/BF16) | 계산 일부를 16비트로 해서 메모리와 시간을 줄이는 것 | FP16 (T4 호환) |
+| Gradient checkpointing | 중간 계산을 저장하지 않고 다시 계산해 메모리를 아끼는 것 | K-LoRA256 |
+| Model Soup / 가중치 평균 | 같은 출발점에서 학습한 모델들의 가중치를 평균해 하나로 만드는 것. 추론 비용은 늘지 않는다 | K-TIDE Soup |
+| 앙상블 | 여러 모델을 각각 돌려 답을 합치는 것. 추론 비용이 모델 수만큼 는다 | 쓰지 않음 |
+| Paraphrase augmentation | 답은 그대로 두고 질문 표현을 늘리는 데이터 증강 | v2.0 11,515개 |
+| Knowledge extraction | 학습한 사실을 다른 형태의 질문에서도 꺼내는 능력 | v2.0 동기 |
+| Catastrophic forgetting | 새 데이터를 학습하면서 이전에 익힌 능력을 잃는 현상 | v1.7 원인 후보(미검증) |
+| Distribution shift | 학습 때와 다른 분포의 데이터가 들어오는 것 | v1.7 원인 후보(미검증) |
+| Decontamination | 평가 문항과 비슷한 학습 데이터를 제거하는 것 | 글자 3-gram Dice ≥ 0.6 제거 |
+| Dice 유사도 | 두 문자열이 공유하는 n-gram 비율. 2×공유 / (A + B) | 오염 검사 |
+| LLM-as-a-Judge | LLM이 기준 답과 비교해 모델 답을 채점하는 방식 | Claude, Codex 채점기 |
+| Reference judge | 참고 답을 함께 주고 채점하는 judge | 0/1/2점, 2 = 완전정답 |
+| Paired comparison | 같은 문항에서 두 모델을 비교하는 것. 문항 난이도의 영향을 없앤다 | 모든 비교 |
+| 부호검정 (sign test) | 승패가 갈린 문항만 세어 승리 수가 우연(반반)으로 설명되는지 보는 검정 | 예: 166승 109패, p = 0.0007 |
+| Paired bootstrap | 문항을 복원추출해 두 모델 점수 차이의 분포를 만드는 방법 | 신뢰구간, 탈락 규칙 |
+| Cluster bootstrap | 문항 대신 개념 묶음 단위로 복원추출하는 것. 같은 개념 문항끼리의 상관을 반영한다 | Dev3 249개 개념 |
+| 신뢰구간 (CI) | 차이가 있을 법한 범위. 0을 포함하면 방향을 확정하지 못한다 | LoRA −3.9 ~ +0.9%p |
+| p-value | 실제 차이가 없을 때 이만큼 큰 차이가 나올 확률. p ≥ 0.05는 "차이를 보이지 못했다"이지 "같다"가 아니다 | 표기 규칙 (AGENTS.md) |
+| 동등성 검정 (TOST) | 미리 정한 마진 안에서 두 모델이 같다는 것을 보이는 검정. 일반 검정과 따로 해야 한다 | 하지 않음 |
+| Holdout / sealed set | 최종 판정에만 한 번 쓰려고 떼어 둔 평가셋 | Dev3 sealed 1,334 |
+| Adaptive data analysis | 같은 평가셋을 여러 번 보며 결정을 내리면 그 셋의 점수가 낙관적이 되는 문제 | Dev, Dev3 dev |
+| Proxy metric | 비싼 지표 대신 학습 중에 쓰는 값싼 지표. Goodhart 문제를 피하려고 최종 선택에는 쓰지 않는다 | chrF + 핵심어 |
+| Chain-of-Thought | 답 전에 중간 추론을 쓰게 하는 것 | 근거 → 결론 형식 |
+| MBR | 여러 샘플 중 다른 샘플들과 가장 잘 맞는 답을 고르는 선택 방식 | V2 (미채택) |
+| Self-consistency | 여러 추론 경로를 샘플링해 최종 답을 다수결로 고르는 것 | V2와 비교 대상 |
+| Tool calling | 모델이 계산기 같은 외부 도구를 호출하고 결과를 받아 답하는 것 | V3 (미채택) |
+| Knowledge distillation | 큰 교사 모델의 출력으로 작은 학생 모델을 학습시키는 것 | 교사 데이터 생성 |
