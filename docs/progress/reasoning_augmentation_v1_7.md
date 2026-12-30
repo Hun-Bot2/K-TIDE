@@ -112,7 +112,7 @@ answer forms; answers around 30 eojeol; Basic and Challenge stay out of training
 Evidence used for the size and mix (all read in the original, see `docs/research/literature_review.md`):
 
 - Allen-Zhu & Li (Physics of LMs 3.1): five varied descriptions per fact gave 96.6% QA accuracy,
-  the same description five times 41% → vary expressions, do not repeat templates.
+  five differently worded descriptions with the sentence order unchanged 41% (corrected 2026-12-28) → vary expressions, do not repeat templates.
 - Mecklenburg et al. (2404.00213): atomic fact-based QA beats token-count-based generation, and
   diversity beats more epochs at the same budget.
 - Yang et al. (EntiGraph, 2409.07431): synthesis over relations between entities scales better

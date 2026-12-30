@@ -54,4 +54,4 @@ The hours are `train_runtime` sums. Soup's include in-training evaluation (K-PA 
 
 ![Eight evaluation sets with newly written Korean questions and answers.](docs/assets/qa-examples.svg)
 
-[Evaluation review (Korean)](docs/progress/portfolio_review_2026-12-20.md) · [Training details](docs/experiment-notes.md) · [Weight averaging](src/ktide/train/merge.py) · [Reproduction guide](docs/reproduction.md)
+[Evaluation review (Korean)](after_submission/portfolio_review_2026-12-20.md) · [Training details](docs/experiment-notes.md) · [Weight averaging](src/ktide/train/merge.py) · [Reproduction guide](docs/reproduction.md)

@@ -7,8 +7,10 @@ K-TIDE 저장소에서 무엇이 어디에 있는지 정리한 지도다. 공개
 | 문서 | 내용 |
 |---|---|
 | [`../README.md`](../README.md) | 질문 다양화, Soup 선택 근거, K-LoRA256 비교, 한국어 QA 예시 |
-| [평가 기록](progress/portfolio_review_2026-12-20.md) | 실험 근거 재검증, 채용 관점 평가와 후속 실험 설계 |
+| [후속 연구](../after_submission/README.md) | 채점 벤치마크, 선행연구와 실험 우선순위 |
+| [평가 기록](../after_submission/portfolio_review_2026-12-20.md) | 실험 근거 재검증, 채용 관점 평가와 후속 실험 설계 |
 | [`../TECHNIQUES_REPORT.md`](../TECHNIQUES_REPORT.md) | 평가 체계, 데이터 구축, 학습 방법, 기법별 판정 전체 |
+| [`progress/experiments_2026-12.md`](progress/experiments_2026-12.md) | **실험 28개 전체 목록**, E19~E28 결과, 지식의 흔들림 |
 | [`progress/v2_0_final.md`](progress/v2_0_final.md) | v1.8 → v2.0 → 최종 모델: 모델 계보, 학습 시간, Dev3, 오답 노트 E |
 | [`../AGENTS.md`](../AGENTS.md) | 작업 규칙(비공개 경계, 연구 무결성, 결과 표기 규칙), 현재 단계 |
 
@@ -32,11 +34,12 @@ K-TIDE 저장소에서 무엇이 어디에 있는지 정리한 지도다. 공개
 | v1.7 사고 유형 보강 | `reasoning_augmentation_v1_7.md` |
 | v1.8 답 순서 실험 | `format_v1_8.md` |
 | v2.0 ~ 최종 | `v2_0_final.md` |
+| 최종 이후(E19~E28)와 전체 목록 | `experiments_2026-12.md` |
 
 ## 결정과 연구 메모
 
 - `decisions/`: ADR. ADR-0001은 `generation_config.json` byte-copy 규칙(greedy 디코딩 보장).
-- `research/`: 데이터셋 감사, 목표와 일정, 기법 조사 메모.
+- `research/`: 데이터셋 감사, 목표와 일정, 기법 조사 메모. 최근 논문 조사는 `literature_2026-12.md`(작은 모델, RL, 흔들림, 학습 길이), v1.9 계획과 결과는 `v1_9_plan.md`.
 
 ## 로컬 전용 (git 미추적, 이 저장소를 내려받은 작업 환경에만 있음)
 
@@ -49,4 +52,6 @@ K-TIDE 저장소에서 무엇이 어디에 있는지 정리한 지도다. 공개
 | `data_private/retrospective/EXTERNAL_REVIEW_1219.md` | 외부 모델 리뷰 해석, 수정 목록, 면접 대비 |
 | `data_private/retrospective/REVIEW_PROMPTS.md` | 외부 리뷰용 프롬프트 |
 | `data_private/agent/DESIGN.md` | tool calling·MBR 실험 설계와 결과 |
+| `data_private/experiments/` | 실험별 계획서, 코드, 결과, 보고서(E01~E28) |
+| `data_private/research/target90/` | 90% 목표의 조사 보고서와 질문 기록 |
 | `data_private/evalset/dev3/` | Dev3 평가셋, 채점 스크립트와 점수 |
