@@ -60,3 +60,7 @@ __MACOSX/
 
 # user-written private test set (questions + answer key)
 /My-TEST/
+
+# --- Personal job-application files ---
+/Resume*
+/after_submission/portfolio_1224.md
