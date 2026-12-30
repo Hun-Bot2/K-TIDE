@@ -22,7 +22,14 @@ tags:
 
 K-TIDE Soup is a **1.5B** weight average of three full fine-tunes of [Qwen2.5-1.5B-Instruct](https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct). It targets short Korean explanations (40어절 이하) with English technical terms. It can exceed the target or make factual errors, especially in calculations.
 
-**Claude gave full credit on 480 of 1,334 Dev3 sealed questions (36.0%).** The questions cover familiar concepts in new wording. Base Qwen was not scored on this split, so this result cannot establish a gain over the base model.
+**Claude gave full credit on 480 of 1,334 Dev3 sealed questions (36.0%).** The questions cover familiar concepts in new wording. Base Qwen was not scored on this split. The comparison with the base model uses the 1,330 Dev3 dev questions:
+
+| Fully correct | Base Qwen | K-TIDE Soup | Gain, 95% interval |
+|---|---:|---:|---:|
+| Claude | 56 (4.2%) | **411 (30.9%)** | +26.7 points [+24.0, +29.4] |
+| Codex | 61 (4.6%) | **380 (28.6%)** | +24.0 points [+21.3, +26.7] |
+
+Soup still misses about two thirds of these questions, so check its answers before you rely on them.
 
 ## Run locally
 
@@ -33,7 +40,6 @@ python -m pip install torch "transformers==4.57.1" "huggingface_hub>=0.34,<1"
 ```
 
 ```python
-import hashlib
 import tempfile
 import zipfile
 from pathlib import Path
@@ -42,14 +48,7 @@ import torch
 from huggingface_hub import hf_hub_download
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
-archive = hf_hub_download(
-    "HunBot/K-TIDE-Qwen2.5-1.5B", "qwen25_sft_model.zip",
-    revision="8f2bd94d3f78c7e497ff7b2786eeb0d6abfd87ca",
-)
-with open(archive, "rb") as stream:
-    digest = hashlib.file_digest(stream, "sha256").hexdigest()
-if digest != "cd85db4993382c8d6177eed353c9bd956ca6a004acd386f8c7f6f6c89b928b33":
-    raise ValueError("Unexpected checkpoint checksum")
+archive = hf_hub_download("HunBot/K-TIDE-Qwen2.5-1.5B", "qwen25_sft_model.zip")
 
 device = "cuda" if torch.cuda.is_available() else "cpu"
 dtype = torch.bfloat16 if device == "cuda" and torch.cuda.is_bf16_supported() else torch.float32
@@ -71,7 +70,7 @@ with torch.inference_mode():
 print(tokenizer.decode(result[0, inputs.input_ids.shape[1]:], skip_special_tokens=True))
 ```
 
-Use Python 3.11 or later for the checksum example. The prompt follows the Space's user-only format. The historical evaluation used its own prompt and grading setup. The token cap does not enforce the Korean length target.
+The prompt follows the Space's user-only format. The historical evaluation used its own prompt and grading setup. The token cap does not enforce the Korean length target.
 
 ## What changed with more question phrasings?
 
@@ -101,7 +100,7 @@ K-ETA targeted weaknesses found on Dev3 dev. Its improvement fell from 70 additi
 
 ### Training cost
 
-One K-LoRA256 run took 2.8 fewer A40 hours. Its full-credit rate was 1.5 percentage points lower. These runs differed in precision, schedule and evaluation overhead. This comparison does not establish equivalence.
+One K-LoRA256 run took 2.8 fewer A40 hours. Its full-credit rate was 1.5 percentage points lower under Claude (391 vs 411, p = 0.25) and 0.5 lower under Codex (373 vs 380, p = 0.71). Neither grader showed a difference, but equivalence was not tested. These runs differed in precision, schedule and evaluation overhead.
 
 ![Soup scored 30.9% in 5.4 A40 hours and LoRA scored 29.4% in 2.6 hours on Dev3 dev.](assets/efficiency.png)
 
@@ -109,6 +108,7 @@ One K-LoRA256 run took 2.8 fewer A40 hours. Its full-credit rate was 1.5 percent
 
 - Use for short Korean NLP and ML questions. Verify technical claims before relying on them.
 - On the 102 calculation questions in Dev3 dev, Claude gave Soup full credit on just 13 with greedy decoding.
+- Adding retrieved documents did not help Soup. With three retrieved notes, its full-credit rate on 1,228 non-calculation Dev3 dev questions went from 32.4 to 32.7% (Claude) and from 29.9 to 31.1% (Codex), which is no clear difference. Base Qwen rose from 3.6 to 23.9% and from 3.9 to 22.7%. For retrieval, compare both models on your own documents first.
 - The model retains Qwen's tokenizer and chat template. The checkpoint is unquantized. Its Apache-2.0 license is separate from the [dataset restrictions](https://huggingface.co/datasets/HunBot/K-TIDE-Dataset#use-and-license).
 
 [Training notes](https://github.com/Hun-Bot2/K-TIDE/blob/main/docs/experiment-notes.md) · [Weight averaging code](https://github.com/Hun-Bot2/K-TIDE/blob/main/src/ktide/train/merge.py) · [Grader icons by LobeHub, MIT](https://huggingface.co/HunBot/K-TIDE-Qwen2.5-1.5B/blob/main/assets/LICENSE-lobe-icons.txt)

@@ -4,7 +4,14 @@
 
 **K-TIDE Soup scored 36.0%** on Dev3 sealed (480/1,334 fully correct, Claude). It combines three Qwen2.5-1.5B-Instruct checkpoints for Korean NLP/ML answers of **40어절 이하**.
 
-The base model was not graded on Dev3, so this score has no same-set baseline. On the earlier 156-question Dev set (Claude), base Qwen gave 4 fully correct answers (2.6%) and the first fine-tune, A0, gave 99 (63.5%); that set was also reused for checkpoint selection.
+On the 1,330 Dev3 dev questions, base Qwen and Soup were graded the same way:
+
+| Fully correct | Base Qwen | K-TIDE Soup | Gain, 95% interval |
+|---|---:|---:|---:|
+| Claude | 56 (4.2%) | **411 (30.9%)** | +26.7 points [+24.0, +29.4] |
+| Codex | 61 (4.6%) | **380 (28.6%)** | +24.0 points [+21.3, +26.7] |
+
+Soup still misses about two thirds of the questions. The next target is 80–90% on NLP questions from any source, without documents. [Latest experiments](#what-comes-after-soup) describe the progress so far.
 
 ![Guide to K-TIDE model checkpoints and evaluation sets](docs/assets/glossary.svg)
 
@@ -42,13 +49,35 @@ K-ETA targeted weaknesses identified on Dev3 dev. I required a significant gain 
 
 ## Could one adapter cut training time?
 
-K-LoRA256 used **2.8 fewer A40 hours** and scored **1.5 percentage points lower**. Before switching to LoRA, I would check whether that gap holds on fresh questions with a second grader.
+K-LoRA256 used **2.8 fewer A40 hours**. Its score was **1.5 percentage points lower under Claude** (391 vs 411, p = 0.25) and **0.5 lower under Codex** (373 vs 380, p = 0.71). Neither grader showed a difference. That does not prove the two are equal, because equivalence was not tested.
+
+LoRA did not simply compress the full fine-tune. Keeping only the 256 largest directions of K-PA's weight change cost **8.7 / 8.3 points** (Claude / Codex) against the same model without the cut. [Code](src/ktide/train/svd_truncate.py)
 
 The hours are `train_runtime` sums. Soup's include in-training evaluation (K-PA 1,178 s, K-CFT 418 s; K-RF unknown), and the two recipes also differ in precision and learning-rate schedule, so the saving is approximate.
 
 ![Dev3 dev graded by Claude. Soup scored 411/1,330 (30.9%) in 5.4 A40 hours. Rank-256 LoRA scored 391/1,330 (29.4%) in 2.6 hours. Equivalence was not tested.](docs/assets/efficiency.svg)
 
 **Remaining weakness** — Soup answered just 13 of 102 [calculation questions](docs/assets/calculation.svg) correctly under greedy decoding (Claude, Dev3 dev).
+
+## What comes after Soup?
+
+These experiments use separate models that are not released. Soup remains the published model.
+
+**More ways to ask beat more repetition.** I held training steps and reads per fact equal, and changed only how many different questions covered each fact.
+
+![Three LoRA runs of about 50 minutes. With 4, 8 and 16 questions per fact, full credit on 500 trained questions was 99.6, 85.0 and 51.0% under Claude, and on 1,200 new questions 19.1, 24.3 and 34.2%. Codex gave 99.6, 84.6, 49.2 and 18.3, 24.3, 34.0%.](docs/assets/variety.svg)
+
+Over two seeds, 16 questions beat 4 by **15.2 / 14.5 points** on new questions and by **10.4 / 9.6** on 280 separately written Dev3 questions. The 16-question run had learned only half of its own training questions, so the next experiment trains it longer.
+
+**Documents alone did not help Soup.** With three retrieved notes, base Qwen rose from 3.6 to 23.9% under Claude and from 3.9 to 22.7% under Codex. Soup showed no difference (32.4 to 32.7%, 29.9 to 31.1%). These 1,228 questions exclude calculations.
+
+**What the model knows is unstable.** Two runs that differ only in seed disagreed on 31% of new questions.
+
+[All 28 experiments (Korean)](docs/progress/experiments_2026-12.md) · [Paper survey (Korean)](docs/research/literature_2026-12.md)
+
+## How far can the grades be trusted?
+
+Claude and Codex are both reported wherever both graded. I also graded 36 answers from base Qwen and A0 myself with the model names hidden. My full-credit decision matched Claude on 33 and Gemini on 33. I am the model's developer and the only human grader.
 
 ## Korean QA examples
 

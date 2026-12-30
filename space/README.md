@@ -19,7 +19,7 @@ app_file: app.py
 
 Choose a preset or enter a Korean NLP or ML question. Both models receive the same user message and chat template. Outputs use greedy decoding with a limit of 128 new tokens. Presets may be cached. ZeroGPU availability and queues affect response time.
 
-The live comparison shows **base Qwen vs. K-TIDE Soup**. The recorded Dev3 results compare **K-PA vs. Soup**. Base Qwen has no Dev3 score. The app does not grade your question.
+The live comparison shows **base Qwen vs. K-TIDE Soup**. The chart in the app compares **K-PA vs. Soup** on the 1,330 Dev3 dev questions. On the same questions, base Qwen earned full credit on 56 under Claude and 61 under Codex, against 411 and 380 for Soup. The app does not grade your question.
 
 [Model and usage](https://huggingface.co/HunBot/K-TIDE-Qwen2.5-1.5B) · [Evaluation records](https://huggingface.co/datasets/HunBot/K-TIDE-Dataset) · [Source](https://github.com/Hun-Bot2/K-TIDE)
 

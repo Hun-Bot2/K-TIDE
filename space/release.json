@@ -7,7 +7,7 @@
   "sha256": "cd85db4993382c8d6177eed353c9bd956ca6a004acd386f8c7f6f6c89b928b33",
   "label": "Soup · ABR",
   "github": "https://github.com/Hun-Bot2/K-TIDE",
-  "grading": "Dev3 dev · Full-credit answers on the same 1,330 Korean questions. K-PA is the strongest individual checkpoint in this comparison. Base Qwen was not scored on this set.",
+  "grading": "Dev3 dev · Full-credit answers on the same 1,330 Korean questions. K-PA is the strongest individual checkpoint in this comparison. On the same questions, base Qwen earned full credit on 56 (Claude) and 61 (Codex).",
   "rows": [
     [
       "Claude",
