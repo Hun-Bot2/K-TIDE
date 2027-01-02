@@ -19,7 +19,7 @@
 <rect x="480" y="196" width="58.8" height="24" fill="#CE551C" rx="9"/>
 <text x="694" y="215" font-size="17" fill="#A53F0D" font-weight="700">29.4%   (391 / 1,330)</text>
 <rect x="20" y="240" width="860" height="43" fill="#FFF1E8" rx="9"/>
-<text x="34" y="267" font-size="17" fill="#A53F0D" font-weight="700">Soup +1.5 percentage points   ·   Paired sign test p = 0.249   ·   Equivalence was not tested.</text>
+<text x="34" y="267" font-size="16" fill="#A53F0D" font-weight="700">Soup +1.5%p (p = 0.249) · TOST ±3%p: Codex passes [-2.4, +1.3], Claude fails [-3.5, +0.5].</text>
 <text x="24" y="311" font-size="16" fill="#48596D" font-weight="400">Soup time includes in-training evaluation. Precision and learning-rate schedules also differed.</text>
-<text x="24" y="336" font-size="16" fill="#48596D" font-weight="400">K-LoRA256 peak memory: 10,706 MiB. No Codex or sealed scores were available for this run.</text>
+<text x="24" y="336" font-size="16" fill="#48596D" font-weight="400">K-LoRA256 peak: 10,706 MiB. Codex Dev3 dev: 373 vs 380 (-0.5%p, p = 0.71). No sealed score.</text>
 </svg>
