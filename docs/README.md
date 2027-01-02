@@ -6,6 +6,8 @@ K-TIDE 저장소에서 무엇이 어디에 있는지 정리한 지도다. 공개
 
 | 문서 | 내용 |
 |---|---|
+| [`framework/README.md`](framework/README.md) | **정규 데이터·평가 프레임워크(`ktide.framework`)**: 역할 분류, 오염 격리, 양방향 블라인드 채점, 외부 벤치마크 방화벽 |
+| [`framework/audit_and_governance_report.md`](framework/audit_and_governance_report.md) | **저장소 전체 감사 보고서(2026-12-31)**: 데이터 중복·누출 실측, 채점 체계 비교 가능성, 추가 학습 전 필수 과제 |
 | [`../README.md`](../README.md) | 질문 다양화, Soup 선택 근거, K-LoRA256 비교, 한국어 QA 예시 |
 | [후속 연구](../after_submission/README.md) | 채점 벤치마크, 선행연구와 실험 우선순위 |
 | [평가 기록](../after_submission/portfolio_review_2026-12-20.md) | 실험 근거 재검증, 채용 관점 평가와 후속 실험 설계 |
@@ -55,3 +57,4 @@ K-TIDE 저장소에서 무엇이 어디에 있는지 정리한 지도다. 공개
 | `data_private/experiments/` | 실험별 계획서, 코드, 결과, 보고서(E01~E28) |
 | `data_private/research/target90/` | 90% 목표의 조사 보고서와 질문 기록 |
 | `data_private/evalset/dev3/` | Dev3 평가셋, 채점 스크립트와 점수 |
+| `data_private/canonical/` | 정규화된 학습·검증·평가 데이터셋 36종, 455개념 레지스트리, 오염 격리 기록, 312개 실행 원장 |

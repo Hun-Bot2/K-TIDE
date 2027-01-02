@@ -24,6 +24,7 @@ from pathlib import Path
 from ktide.evalset.score import load_eval, split_label
 
 NEAR = 0.8
+NEAR_DICE = 0.6
 
 
 def norm(text: str) -> str:
@@ -39,6 +40,10 @@ def jaccard(a: set[str], b: set[str]) -> float:
     return len(a & b) / len(a | b) if a and b else 0.0
 
 
+def dice(a: set[str], b: set[str]) -> float:
+    return 2 * len(a & b) / (len(a) + len(b)) if a and b else 0.0
+
+
 def near_pairs(left: list[str], right: list[str], same: bool = False) -> list[tuple]:
     gl, gr = [grams(x) for x in left], [grams(x) for x in right]
     pairs = []
@@ -52,10 +57,15 @@ def near_pairs(left: list[str], right: list[str], same: bool = False) -> list[tu
     return pairs
 
 
-def check(qa_paths: list[Path], items: dict | None = None) -> dict:
+def check(
+    qa_paths: list[Path],
+    items: dict | None = None,
+    *,
+    dice_threshold: float | None = None,
+) -> dict:
     items = items if items is not None else load_eval()
     eval_rows = list(items.values())
-    eval_q = [r["question_ko"] for r in eval_rows]
+    eval_q = [r.get("question_ko") or r.get("question") or "" for r in eval_rows]
     splits = [split_label(r.get("split")) for r in eval_rows]
     train = [
         json.loads(line)
@@ -63,15 +73,32 @@ def check(qa_paths: list[Path], items: dict | None = None) -> dict:
         for line in p.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    train_q = [r["question_ko"] for r in train]
+    train_q = [r.get("question_ko") or r.get("question") or "" for r in train]
+    train_a = [
+        r.get("answer_preserved_ko") or r.get("answer_ko") or r.get("answer") or ""
+        for r in train
+    ]
 
     cross_eval = [
         (i, j, s) for i, j, s in near_pairs(eval_q, eval_q, same=True) if splits[i] != splits[j]
     ]
     exact_train = Counter(norm(q) for q in train_q)
+    answers_by_q: dict[str, set[str]] = {}
+    for q_txt, a_txt in zip(train_q, train_a, strict=True):
+        nq = norm(q_txt)
+        if nq:
+            answers_by_q.setdefault(nq, set()).add(norm(a_txt))
+    conflicting_q = sum(1 for ans_set in answers_by_q.values() if len(ans_set) > 1)
+
     unseen = {r["concept_id"] for r in eval_rows if r.get("split") == "test_unseen"}
     train_concepts = {r.get("concept_id") for r in train}
     train_vs_eval = near_pairs(train_q, eval_q)
+    train_grams = [grams(q) for q in train_q]
+    eval_grams = [grams(q) for q in eval_q]
+    dice_thresh = dice_threshold if dice_threshold is not None else NEAR_DICE
+    dice_flagged_eval = sum(
+        any(dice(tg, eg) >= dice_thresh for tg in train_grams) for eg in eval_grams
+    )
     report = {
         "eval_items": len(eval_rows),
         "eval_split_counts": dict(Counter(splits)),
@@ -79,33 +106,45 @@ def check(qa_paths: list[Path], items: dict | None = None) -> dict:
         "eval_duplicate_ids": len(eval_rows) - len({r["item_id"] for r in eval_rows}),
         "eval_cross_split_near_duplicates": len(cross_eval),
         "training_internal_duplicates": sum(c - 1 for c in exact_train.values() if c > 1),
+        "training_conflicting_answer_questions": conflicting_q,
         "training_vs_eval_near_duplicates": len(train_vs_eval),
+        "training_vs_eval_dice_flagged": dice_flagged_eval,
         "training_vs_eval_by_split": dict(Counter(splits[j] for _, j, _ in train_vs_eval)),
         "unseen_concepts_in_training": len(unseen & train_concepts),
         "max_training_vs_eval_similarity": max(
-            (jaccard(a, b) for a in map(grams, train_q) for b in map(grams, eval_q)), default=0.0
+            (jaccard(a, b) for a in train_grams for b in eval_grams), default=0.0
+        ),
+        "max_training_vs_eval_dice": round(
+            max((dice(a, b) for a in train_grams for b in eval_grams), default=0.0), 3
         ),
         "near_duplicate_threshold": NEAR,
+        "dice_threshold": dice_thresh,
     }
     report["max_training_vs_eval_similarity"] = round(report["max_training_vs_eval_similarity"], 3)
-    report["passed"] = not any(
-        report[k]
-        for k in (
-            "eval_duplicate_ids",
-            "eval_cross_split_near_duplicates",
-            "training_internal_duplicates",
-            "training_vs_eval_near_duplicates",
-            "unseen_concepts_in_training",
-        )
-    )
+    fail_keys = [
+        "eval_duplicate_ids",
+        "eval_cross_split_near_duplicates",
+        "training_internal_duplicates",
+        "training_vs_eval_near_duplicates",
+        "unseen_concepts_in_training",
+    ]
+    if dice_threshold is not None:
+        fail_keys.extend(["training_conflicting_answer_questions", "training_vs_eval_dice_flagged"])
+    report["passed"] = not any(report[k] for k in fail_keys)
     return report
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--qa", type=Path, nargs="+", required=True)
+    ap.add_argument(
+        "--dice-threshold",
+        type=float,
+        default=None,
+        help="enforce char 3-gram Dice < threshold (e.g. 0.60) and 0 label conflicts",
+    )
     args = ap.parse_args(argv)
-    report = check(args.qa)
+    report = check(args.qa, dice_threshold=args.dice_threshold)
     print(json.dumps(report, ensure_ascii=False, indent=1))
     return 0 if report["passed"] else 1
 

@@ -29,17 +29,18 @@ def load_qa(paths: list[Path], variant: str) -> list[dict]:
             if not line.strip():
                 continue
             r = json.loads(line)
-            answer = r.get(field) or r.get(
-                "answer_ko"
-            )  # extra files may carry a single answer field
-            if r.get("question_ko") and answer:
+            question = r.get("question_ko") or r.get("question")
+            answer = (
+                r.get(field) or r.get("answer_ko") or r.get("answer")
+            )  # extra/canonical files may carry a single normalized answer field
+            if question and answer:
                 rows.append(
                     {
-                        "id": r.get("qa_id"),
+                        "id": r.get("qa_id") or r.get("row_id") or r.get("id"),
                         "concept_id": r.get("concept_id"),
-                        "question_type": r.get("question_type"),
+                        "question_type": r.get("question_type") or r.get("raw_question_type"),
                         "source_qa_id": r.get("source_qa_id"),
-                        "question": r["question_ko"].strip(),
+                        "question": question.strip(),
                         "answer": answer.strip(),
                     }
                 )
@@ -86,11 +87,36 @@ def oversample(rows: list[dict], types: list[str], factor: int) -> list[dict]:
     return rows + extra
 
 
-def add_extra(train: list[dict], val: list[dict], extra: list[dict]) -> tuple[list[dict], int]:
+def add_extra(
+    train: list[dict],
+    val: list[dict],
+    extra: list[dict],
+    *,
+    strict_isolation: bool = False,
+    dice_threshold: float = 0.60,
+) -> tuple[list[dict], int]:
     """Append augmentation rows to the training split. Rows derived from a validation row
-    (source_qa_id) are dropped so its answer never reaches training. Returns (rows, n_dropped)."""
-    val_ids = {r["id"] for r in val}
+    (source_qa_id) are dropped so its answer never reaches training.
+
+    When `strict_isolation=True` (recommended for all new runs), also blocks rows sharing an
+    exact normalized answer or question character 3-gram Dice >= `dice_threshold` with `val`.
+    Returns (rows, n_dropped)."""
+    val_ids = {r["id"] for r in val if r.get("id") is not None}
     kept = [r for r in extra if r.get("source_qa_id") not in val_ids]
+    if strict_isolation and val:
+        from ktide.framework.decontamination import char_ngrams, dice_similarity, norm_text
+
+        val_ans = {norm_text(r["answer"]) for r in val if norm_text(r.get("answer", ""))}
+        val_grams = [char_ngrams(r["question"], 3) for r in val]
+        strictly_kept = []
+        for r in kept:
+            if norm_text(r.get("answer", "")) in val_ans:
+                continue
+            rg = char_ngrams(r.get("question", ""), 3)
+            if any(dice_similarity(rg, vg) >= dice_threshold for vg in val_grams):
+                continue
+            strictly_kept.append(r)
+        kept = strictly_kept
     return train + kept, len(extra) - len(kept)
 
 

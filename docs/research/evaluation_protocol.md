@@ -1,5 +1,8 @@
 # 평가셋 구축 프로토콜 (v1)
 
+> [!WARNING]
+> **2026-12-31 감사 주석 (Historical v1 Record):** 이 문서는 2026-11-25 초기 평가셋(`eval_v1`, 보충 문항 20개 포함 실제 420문항 = `dev` 156 + `test_seen` 214 + `test_unseen` 50) 설계 기록이다. 이후 과제 트랙(`A0`, `K-RF`, `v2.0`, `E27`) 확장 과정에서 `eval_v1`의 48.7~53.3%가 문자 3-gram Dice ≥ 0.60 근접 중복에 노출되었고 `test_unseen` 25개념도 과제 트랙에서는 전부 학습되었다(`M1`~`M4` 연구 트랙에서만 미학습). 현행 정규 데이터 분류, 오염 격리, 양방향 블라인드 `0/1/2` 평가 프로토콜은 [`../framework/README.md`](../framework/README.md) 및 [`../framework/audit_and_governance_report.md`](../framework/audit_and_governance_report.md)를 따른다.
+
 결정일: 2026-11-25. 공개 문서이므로 문항·정답 원문은 쓰지 않는다(원문은 `data_private/evalset/`).
 
 ## 원칙
